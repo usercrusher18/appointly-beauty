@@ -40,6 +40,8 @@ export default async function PublicBookingPage({
       .eq("business_id", business.id),
   ]);
 
+  console.log("[PUBLIC BOOKING DATA]", { servicesCount: services?.length, staffCount: staff?.length, staffServicesCount: staffServices?.length });
+
   return (
     <PublicBookingFlow
       business={business as Business}
