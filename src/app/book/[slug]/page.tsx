@@ -43,11 +43,20 @@ export default async function PublicBookingPage({
   console.log("[PUBLIC BOOKING DATA]", { servicesCount: services?.length, staffCount: staff?.length, staffServicesCount: staffServices?.length });
 
   return (
+    <>
+      <pre style={{background:"#111",color:"#0f0",padding:12,fontSize:13}}>
+        {JSON.stringify({
+          servicesCount: services?.length ?? 0,
+          staffCount: staff?.length ?? 0,
+          staffServicesCount: staffServices?.length ?? 0
+        }, null, 2)}
+      </pre>
     <PublicBookingFlow
       business={business as Business}
       services={(services || []) as Service[]}
       staff={(staff || []) as PublicStaffProfile[]}
       staffServices={(staffServices || []) as Array<{ staff_id: string; service_id: string }>}
     />
+    </>
   );
 }
