@@ -11,12 +11,20 @@ export default async function PublicBookingPage({
   const { slug } = await params;
   const supabase = await createServerSupabaseClient();
 
-  const { data: business } = await supabase
+  const { data: business, error: businessError } = await supabase
     .from("businesses")
     .select("id, slug, name, description, logo_url, phone, address, timezone, currency, default_language, max_advance_days")
     .eq("slug", slug)
     .eq("is_active", true)
     .maybeSingle();
+
+  if (businessError || !business) {
+    return (
+      <pre style={{padding:20,whiteSpace:"pre-wrap"}}>
+        {JSON.stringify({slug, businessFound:!!business, error:businessError?.message}, null, 2)}
+      </pre>
+    );
+  }
 
   if (!business) {
     notFound();
