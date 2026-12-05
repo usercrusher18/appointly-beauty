@@ -263,6 +263,8 @@ export default function AppointmentsPage() {
                             {item.staff.display_name}
                           </p>
                         )}
+                        <p className="text-[11px] font-medium">{formatMinorCurrency(item.price_minor, "AZN")}</p>
+                        <p className="text-[11px] text-[var(--text-secondary)]">{statusLabel(item.status)}</p>
                       </div>
                     ))
                   )}
