@@ -1,0 +1,86 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+
+const migrationsDir = path.resolve("supabase/migrations");
+
+test("all three SQL migrations exist and preserve additive structure", () => {
+  const files = fs.readdirSync(migrationsDir).sort();
+  assert.deepEqual(files, [
+    "0001_initial_schema.sql",
+    "0002_subscriptions.sql",
+    "0003_beauty_salon.sql",
+    "0004_atomic_crud_rpcs.sql",
+  ]);
+});
+
+test("0003_beauty_salon.sql defines staff, schedules, RLS, exclusion constraints, and atomic booking RPC", () => {
+  const sql = fs.readFileSync(path.join(migrationsDir, "0003_beauty_salon.sql"), "utf8");
+
+  assert.match(sql, /CREATE TABLE IF NOT EXISTS public\.staff\b/);
+  assert.match(sql, /CREATE TABLE IF NOT EXISTS public\.staff_working_hours\b/);
+  assert.match(sql, /CREATE TABLE IF NOT EXISTS public\.staff_services\b/);
+  assert.match(sql, /ADD COLUMN IF NOT EXISTS staff_id UUID/);
+  assert.match(sql, /appointments_no_staff_overlap/);
+  assert.match(sql, /appointments_no_legacy_business_overlap/);
+  assert.match(sql, /EXCLUDE USING gist/);
+  assert.match(sql, /ALTER TABLE public\.staff ENABLE ROW LEVEL SECURITY/);
+  assert.match(sql, /ALTER TABLE public\.staff_working_hours ENABLE ROW LEVEL SECURITY/);
+  assert.match(sql, /ALTER TABLE public\.staff_services ENABLE ROW LEVEL SECURITY/);
+  assert.match(sql, /CREATE OR REPLACE VIEW public\.public_staff_profiles/);
+  assert.match(sql, /CREATE OR REPLACE FUNCTION public\.create_public_booking/);
+});
+
+test("0003_beauty_salon.sql prevents business_id nullification on staff delete and hardens search_path & max_advance_days", () => {
+  const sql002 = fs.readFileSync(path.join(migrationsDir, "0002_subscriptions.sql"), "utf8");
+  const sql003 = fs.readFileSync(path.join(migrationsDir, "0003_beauty_salon.sql"), "utf8");
+
+  assert.doesNotMatch(sql003, /FOREIGN KEY \(staff_id, business_id\)[\s\S]*?ON DELETE SET NULL/);
+  assert.match(sql003, /clear_appointment_staff_on_delete/);
+  assert.match(sql003, /MAX_ADVANCE_DAYS_EXCEEDED/);
+  assert.match(sql003, /SET search_path = pg_catalog, public/);
+  assert.match(sql002, /SET search_path = pg_catalog, public/);
+});
+
+test("0002_subscriptions.sql revokes PUBLIC/anon/authenticated execute on check_business_booking_limit and locks business row", () => {
+  const sql002 = fs.readFileSync(path.join(migrationsDir, "0002_subscriptions.sql"), "utf8");
+  assert.match(sql002, /REVOKE ALL ON FUNCTION public\.check_business_booking_limit\(UUID\) FROM PUBLIC, anon, authenticated/);
+  assert.match(sql002, /FROM public\.businesses b[\s\S]*?FOR UPDATE/);
+});
+
+test("0003_beauty_salon.sql locks business row FOR UPDATE in create_public_booking without breaking EXCLUDE constraints", () => {
+  const sql003 = fs.readFileSync(path.join(migrationsDir, "0003_beauty_salon.sql"), "utf8");
+  assert.match(sql003, /FROM public\.businesses[\s\S]*?FOR UPDATE/);
+  assert.match(sql003, /appointments_no_staff_overlap/);
+  assert.match(sql003, /appointments_no_legacy_business_overlap/);
+});
+
+test("0004_atomic_crud_rpcs.sql defines atomic staff/service RPCs with strict ID validation and SECURITY INVOKER", () => {
+  const sql004 = fs.readFileSync(path.join(migrationsDir, "0004_atomic_crud_rpcs.sql"), "utf8");
+  assert.match(sql004, /CREATE OR REPLACE FUNCTION public\.create_staff_atomic/);
+  assert.match(sql004, /CREATE OR REPLACE FUNCTION public\.update_staff_atomic/);
+  assert.match(sql004, /CREATE OR REPLACE FUNCTION public\.create_service_atomic/);
+  assert.match(sql004, /CREATE OR REPLACE FUNCTION public\.update_service_atomic/);
+  assert.match(sql004, /SECURITY INVOKER/);
+  assert.match(sql004, /SET search_path = pg_catalog, public/);
+  assert.match(sql004, /INVALID_SERVICE_IDS/);
+  assert.match(sql004, /INVALID_STAFF_IDS/);
+});
+
+test("0004_atomic_crud_rpcs.sql revokes PUBLIC and anon before granting EXECUTE to authenticated on all 4 RPCs", () => {
+  const sql004 = fs.readFileSync(path.join(migrationsDir, "0004_atomic_crud_rpcs.sql"), "utf8");
+  const funcs = [
+    "create_staff_atomic",
+    "update_staff_atomic",
+    "create_service_atomic",
+    "update_service_atomic",
+  ];
+  for (const fn of funcs) {
+    const revokeMatch = sql004.match(new RegExp(`REVOKE ALL ON FUNCTION public\\.${fn}\\([^)]+\\) FROM PUBLIC, anon;`));
+    const grantMatch = sql004.match(new RegExp(`GRANT EXECUTE ON FUNCTION public\\.${fn}\\([^)]+\\) TO authenticated;`));
+    assert.ok(revokeMatch, `Missing REVOKE for ${fn}`);
+    assert.ok(grantMatch, `Missing GRANT for ${fn}`);
+    assert.ok(revokeMatch.index < grantMatch.index, `REVOKE must precede GRANT for ${fn}`);
+  }
+});

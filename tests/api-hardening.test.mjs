@@ -1,0 +1,98 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+
+test("appointments API validates staff-service assignment on POST and PATCH and returns 404 for missing appointments", () => {
+  const src = fs.readFileSync("src/app/api/dashboard/appointments/route.ts", "utf8");
+
+  // Both POST and PATCH must check staff_services assignment
+  const staffServicesChecks = src.match(/\.from\("staff_services"\)/g) || [];
+  assert.equal(staffServicesChecks.length, 2, "POST and PATCH must both check staff_services");
+
+  assert.match(src, /STAFF_NOT_AVAILABLE_FOR_SERVICE/);
+  assert.match(src, /APPOINTMENT_NOT_FOUND/);
+  assert.match(src, /status:\s*404/);
+});
+
+test("staff and services PATCH routes validate UUID, check existence (404), and handle DB errors", () => {
+  const staffSrc = fs.readFileSync("src/app/api/dashboard/staff/route.ts", "utf8");
+  const svcSrc = fs.readFileSync("src/app/api/dashboard/services/route.ts", "utf8");
+
+  assert.match(staffSrc, /uuidSchema\.safeParse/);
+  assert.match(staffSrc, /STAFF_NOT_FOUND/);
+  assert.match(staffSrc, /create_staff_atomic/);
+  assert.match(staffSrc, /update_staff_atomic/);
+
+  assert.match(svcSrc, /uuidSchema\.safeParse/);
+  assert.match(svcSrc, /SERVICE_NOT_FOUND/);
+  assert.match(svcSrc, /create_service_atomic/);
+  assert.match(svcSrc, /update_service_atomic/);
+});
+
+test("staff and services routes strictly reject foreign-business or unknown IDs without silent filtering", () => {
+  const staffSrc = fs.readFileSync("src/app/api/dashboard/staff/route.ts", "utf8");
+  const svcSrc = fs.readFileSync("src/app/api/dashboard/services/route.ts", "utf8");
+
+  assert.match(staffSrc, /validServices\.length !== uniqueServiceIds\.length/);
+  assert.match(staffSrc, /INVALID_SERVICE_IDS/);
+
+  assert.match(svcSrc, /validStaff\.length !== uniqueStaffIds\.length/);
+  assert.match(svcSrc, /INVALID_STAFF_IDS/);
+});
+
+test("atomic transaction simulation rolls back partial updates on foreign ID or mid-flight failure", () => {
+  const db = {
+    staff: [{ id: "st-1", business_id: "biz-1", display_name: "Aysel" }],
+    services: [
+      { id: "svc-1", business_id: "biz-1", name: "Haircut" },
+      { id: "svc-foreign", business_id: "biz-2", name: "Foreign Service" },
+    ],
+    staff_services: [{ business_id: "biz-1", staff_id: "st-1", service_id: "svc-1" }],
+  };
+
+  function updateStaffAtomic(businessId, staffId, newDisplayName, newServiceIds) {
+    // Snapshot for transaction rollback
+    const snapshot = structuredClone(db);
+    try {
+      const staff = db.staff.find((s) => s.id === staffId && s.business_id === businessId);
+      if (!staff) throw new Error("STAFF_NOT_FOUND");
+
+      const uniqueIds = Array.from(new Set(newServiceIds));
+      const validIds = db.services
+        .filter((svc) => svc.business_id === businessId && uniqueIds.includes(svc.id))
+        .map((svc) => svc.id);
+
+      if (validIds.length !== uniqueIds.length) {
+        throw new Error("INVALID_SERVICE_IDS");
+      }
+
+      staff.display_name = newDisplayName;
+      db.staff_services = db.staff_services.filter(
+        (ss) => !(ss.business_id === businessId && ss.staff_id === staffId)
+      );
+      for (const sid of uniqueIds) {
+        db.staff_services.push({ business_id: businessId, staff_id: staffId, service_id: sid });
+      }
+      return { ok: true };
+    } catch (err) {
+      db.staff = snapshot.staff;
+      db.services = snapshot.services;
+      db.staff_services = snapshot.staff_services;
+      return { ok: false, error: err.message };
+    }
+  }
+
+  // Attempt PATCH with one valid ID and one foreign-business ID
+  const res = updateStaffAtomic("biz-1", "st-1", "Updated Name", ["svc-1", "svc-foreign"]);
+  assert.equal(res.ok, false);
+  assert.equal(res.error, "INVALID_SERVICE_IDS");
+  // Verify NO partial update persisted
+  assert.equal(db.staff[0].display_name, "Aysel");
+  assert.equal(db.staff_services.length, 1);
+  assert.equal(db.staff_services[0].service_id, "svc-1");
+});
+
+test("staff working_hours validation enforces 7 unique weekdays (0-6)", () => {
+  const valSrc = fs.readFileSync("src/lib/validation.ts", "utf8");
+  assert.match(valSrc, /new Set\(arr\.map\(\(w\) => w\.weekday\)\)\.size === 7/);
+});

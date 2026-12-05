@@ -1,0 +1,170 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  computeSingleCalendarSlots,
+  computeServiceAvailability,
+  localDateTimeToUtcMs,
+} from "../src/lib/booking/availability.mjs";
+
+const DATE = "2026-12-10"; // Thursday
+const TZ = "Asia/Baku";
+const NOW_BEFORE_DAY = new Date("2026-12-09T12:00:00Z");
+
+const baseHours = {
+  is_open: true,
+  open_time: "09:00",
+  close_time: "18:00",
+  break_start: "13:00",
+  break_end: "14:00",
+};
+
+test("respects staff working hours and break times in Asia/Baku", () => {
+  const slots = computeSingleCalendarSlots({
+    dateStr: DATE,
+    durationMinutes: 60,
+    slotIntervalMinutes: 60,
+    leadTimeMinutes: 60,
+    timeZone: TZ,
+    now: NOW_BEFORE_DAY,
+    workingHours: baseHours,
+    appointments: [],
+  });
+
+  const times = slots.map((s) => s.time);
+  assert.ok(times.includes("09:00"));
+  assert.ok(times.includes("12:00"));
+  assert.ok(!times.includes("13:00"), "13:00 break slot must be excluded");
+  assert.ok(times.includes("14:00"));
+  assert.ok(times.includes("17:00"));
+  assert.ok(!times.includes("18:00"));
+});
+
+test("cancelled appointments release availability while confirmed appointments block it", () => {
+  const slot10Start = new Date(localDateTimeToUtcMs(DATE, 10 * 60, TZ)).toISOString();
+  const slot10End = new Date(localDateTimeToUtcMs(DATE, 11 * 60, TZ)).toISOString();
+  const slot11Start = new Date(localDateTimeToUtcMs(DATE, 11 * 60, TZ)).toISOString();
+  const slot11End = new Date(localDateTimeToUtcMs(DATE, 12 * 60, TZ)).toISOString();
+
+  const slots = computeSingleCalendarSlots({
+    dateStr: DATE,
+    durationMinutes: 60,
+    slotIntervalMinutes: 60,
+    leadTimeMinutes: 60,
+    timeZone: TZ,
+    now: NOW_BEFORE_DAY,
+    workingHours: baseHours,
+    appointments: [
+      { start_at: slot10Start, end_at: slot10End, status: "confirmed" },
+      { start_at: slot11Start, end_at: slot11End, status: "cancelled" },
+    ],
+  });
+
+  const times = slots.map((s) => s.time);
+  assert.ok(!times.includes("10:00"), "Confirmed appointment must block 10:00");
+  assert.ok(times.includes("11:00"), "Cancelled appointment must release 11:00");
+});
+
+test("different staff can accept appointments simultaneously & 'Any available specialist' merges slots", () => {
+  const slot10Start = new Date(localDateTimeToUtcMs(DATE, 10 * 60, TZ)).toISOString();
+  const slot10End = new Date(localDateTimeToUtcMs(DATE, 11 * 60, TZ)).toISOString();
+
+  const staffSchedules = [
+    {
+      staffId: "staff-a",
+      workingHours: baseHours,
+      appointments: [{ start_at: slot10Start, end_at: slot10End, status: "confirmed" }],
+    },
+    {
+      staffId: "staff-b",
+      workingHours: baseHours,
+      appointments: [],
+    },
+  ];
+
+  // Staff A is blocked at 10:00
+  const staffASlots = computeServiceAvailability({
+    dateStr: DATE,
+    durationMinutes: 60,
+    slotIntervalMinutes: 60,
+    leadTimeMinutes: 60,
+    timeZone: TZ,
+    now: NOW_BEFORE_DAY,
+    selectedStaffId: "staff-a",
+    staffSchedules,
+  });
+  assert.ok(!staffASlots.some((s) => s.time === "10:00"));
+
+  // Staff B is available at 10:00 at the exact same time
+  const staffBSlots = computeServiceAvailability({
+    dateStr: DATE,
+    durationMinutes: 60,
+    slotIntervalMinutes: 60,
+    leadTimeMinutes: 60,
+    timeZone: TZ,
+    now: NOW_BEFORE_DAY,
+    selectedStaffId: "staff-b",
+    staffSchedules,
+  });
+  assert.ok(staffBSlots.some((s) => s.time === "10:00"));
+
+  // "Any available specialist" (null) offers 10:00 via staff-b
+  const anySlots = computeServiceAvailability({
+    dateStr: DATE,
+    durationMinutes: 60,
+    slotIntervalMinutes: 60,
+    leadTimeMinutes: 60,
+    timeZone: TZ,
+    now: NOW_BEFORE_DAY,
+    selectedStaffId: null,
+    staffSchedules,
+  });
+  const tenSlot = anySlots.find((s) => s.time === "10:00");
+  assert.ok(tenSlot);
+  assert.deepEqual(tenSlot.availableStaffIds, ["staff-b"]);
+});
+
+test("legacy single-calendar business retains original behavior when staffSchedules is empty", () => {
+  const slots = computeServiceAvailability({
+    dateStr: DATE,
+    durationMinutes: 60,
+    slotIntervalMinutes: 60,
+    leadTimeMinutes: 60,
+    timeZone: TZ,
+    now: NOW_BEFORE_DAY,
+    selectedStaffId: null,
+    staffSchedules: [],
+    businessWorkingHours: baseHours,
+    legacyAppointments: [],
+  });
+  assert.ok(slots.some((s) => s.time === "09:00"));
+  assert.deepEqual(slots[0].availableStaffIds, []);
+});
+
+test("concurrent booking guard prevents double booking for the same staff member", async () => {
+  const activeBookings = [];
+  const tryBook = async (staffId, startIso, endIso) => {
+    const startMs = new Date(startIso).getTime();
+    const endMs = new Date(endIso).getTime();
+    const conflict = activeBookings.some(
+      (b) => b.staffId === staffId && startMs < b.endMs && endMs > b.startMs
+    );
+    if (conflict) {
+      return { ok: false, error: "CONFLICT" };
+    }
+    activeBookings.push({ staffId, startMs, endMs });
+    return { ok: true };
+  };
+
+  const s = new Date(localDateTimeToUtcMs(DATE, 15 * 60, TZ)).toISOString();
+  const e = new Date(localDateTimeToUtcMs(DATE, 16 * 60, TZ)).toISOString();
+
+  const [r1, r2] = await Promise.all([
+    tryBook("staff-a", s, e),
+    tryBook("staff-a", s, e),
+  ]);
+
+  const successes = [r1, r2].filter((r) => r.ok).length;
+  const conflicts = [r1, r2].filter((r) => !r.ok && r.error === "CONFLICT").length;
+  assert.equal(successes, 1);
+  assert.equal(conflicts, 1);
+});

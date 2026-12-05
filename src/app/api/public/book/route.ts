@@ -1,0 +1,68 @@
+import { NextRequest, NextResponse } from "next/server";
+import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+import { publicBookingSchema } from "@/lib/validation";
+import { checkRateLimit } from "@/lib/rate-limit";
+
+const KNOWN_BOOKING_ERRORS = new Set([
+  "VALIDATION",
+  "BUSINESS_NOT_FOUND",
+  "BOOKING_LIMIT_REACHED",
+  "SERVICE_NOT_FOUND",
+  "STAFF_NOT_AVAILABLE_FOR_SERVICE",
+  "OUTSIDE_WORKING_HOURS",
+  "DURING_BREAK_TIME",
+  "NO_STAFF_AVAILABLE",
+  "LEAD_TIME_VIOLATION",
+  "MAX_ADVANCE_DAYS_EXCEEDED",
+]);
+
+export async function POST(request: NextRequest) {
+  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  if (!checkRateLimit(`book:${ip}`, 15, 60_000)) {
+    return NextResponse.json({ error: "RATE_LIMITED" }, { status: 429 });
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "VALIDATION" }, { status: 400 });
+  }
+
+  const parsed = publicBookingSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json({ error: "VALIDATION", details: parsed.error.flatten() }, { status: 400 });
+  }
+
+  const admin = createAdminSupabaseClient();
+  const { data, error } = await admin.rpc("create_public_booking", {
+    p_business_slug: parsed.data.business_slug,
+    p_service_id: parsed.data.service_id,
+    p_staff_id: parsed.data.staff_id,
+    p_start_at: parsed.data.start_at,
+    p_customer_name: parsed.data.customer_name,
+    p_customer_phone: parsed.data.customer_phone,
+    p_notes: parsed.data.notes ?? null,
+  });
+
+  if (error) {
+    // PostgreSQL exclusion_violation (23P01) -> concurrent double booking
+    if (error.code === "23P01") {
+      return NextResponse.json({ error: "CONFLICT" }, { status: 409 });
+    }
+    const knownCode = KNOWN_BOOKING_ERRORS.has(error.message) ? error.message : null;
+    if (knownCode) {
+      const status =
+        knownCode === "VALIDATION"
+          ? 400
+          : knownCode === "BUSINESS_NOT_FOUND" || knownCode === "SERVICE_NOT_FOUND"
+          ? 404
+          : 409;
+      return NextResponse.json({ error: knownCode }, { status });
+    }
+    return NextResponse.json({ error: "SERVER_ERROR" }, { status: 500 });
+  }
+
+  const created = Array.isArray(data) ? data[0] : data;
+  return NextResponse.json({ booking: created }, { status: 201 });
+}
