@@ -343,3 +343,30 @@ test("private inbox endpoints do not silently return partial message history or 
   assert.ok(customer.includes("latestAppointmentError"));
   assert.ok(customer.includes('"Cache-Control": "private, no-store"'));
 });
+
+
+test("salon branding URLs must point to the salon's own uploaded assets", () => {
+  const validation = fs.readFileSync("src/lib/validation.ts", "utf8");
+  const settings = fs.readFileSync("src/app/api/dashboard/business-settings/route.ts", "utf8");
+  assert.ok(validation.includes("salon-assets"));
+  assert.ok(validation.includes("configured.origin === asset.origin") || validation.includes("asset.origin === configured.origin"));
+  assert.ok(settings.includes("logo_url: salonAssetUrlSchema"));
+  assert.ok(settings.includes("cover_image_url: salonAssetUrlSchema"));
+});
+
+test("email reminders cannot be enabled before delivery infrastructure is configured", () => {
+  const route = fs.readFileSync("src/app/api/dashboard/business-settings/route.ts", "utf8");
+  const appearance = fs.readFileSync("src/app/dashboard/appearance/page.tsx", "utf8");
+  assert.ok(route.includes("EMAIL_REMINDERS_NOT_CONFIGURED"));
+  assert.ok(route.includes("!process.env.CRON_SECRET"));
+  assert.ok(route.includes("!process.env.RESEND_API_KEY"));
+  assert.ok(route.includes("!process.env.RESEND_FROM_EMAIL"));
+  assert.ok(appearance.includes("Email reminders are not ready yet"));
+});
+
+test("staff invitations cannot overwrite an existing link or leave unlinked auth users intentionally", () => {
+  const route = fs.readFileSync("src/app/api/dashboard/staff/invite/route.ts", "utf8");
+  assert.ok(route.includes('.is("auth_user_id", null)'));
+  assert.ok(route.includes("admin.auth.admin.deleteUser(data.user.id)"));
+  assert.ok(route.includes("ALREADY_INVITED"));
+});
