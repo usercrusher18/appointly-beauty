@@ -38,7 +38,7 @@ BEGIN
     RAISE EXCEPTION 'INVALID_RATE_LIMIT_ARGUMENTS';
   END IF;
 
-  v_hash := encode(digest(p_key, 'sha256'), 'hex');
+  v_hash := encode(extensions.digest(p_key, 'sha256'), 'hex');
   v_window := make_interval(secs => p_window_ms::DOUBLE PRECISION / 1000.0);
 
   INSERT INTO public.api_rate_limit_buckets (
