@@ -23,6 +23,7 @@ test("all SQL migrations exist and preserve additive structure", () => {
     "0013_revoke_unverified_customer_portal_tokens.sql",
     "0014_protect_existing_customer_identity.sql",
     "0015_revoke_anon_business_access.sql",
+    "0016_enforce_minute_precision.sql",
   ]);
 });
 
@@ -186,4 +187,11 @@ test("0014 prevents public booking from changing an existing customer's name", (
 test("0015 revokes direct anonymous access to the businesses table", () => {
   const sql = fs.readFileSync(path.join(migrationsDir, "0015_revoke_anon_business_access.sql"), "utf8");
   assert.match(sql, /REVOKE ALL PRIVILEGES ON TABLE public\.businesses FROM anon/);
+});
+
+
+test("0016 enforces minute-precision appointment timestamps at the database layer", () => {
+  const sql = fs.readFileSync(path.join(migrationsDir, "0016_enforce_minute_precision.sql"), "utf8");
+  assert.match(sql, /date_trunc\('minute', start_at\) = start_at/);
+  assert.match(sql, /date_trunc\('minute', end_at\) = end_at/);
 });
