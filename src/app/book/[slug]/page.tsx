@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { PublicBookingFlow } from "@/components/PublicBookingFlow";
 import type { PublicBookingBusiness, PublicBookingService, PublicBookingStaff } from "@/components/PublicBookingFlow";
 
@@ -9,7 +9,9 @@ export default async function PublicBookingPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const supabase = await createServerSupabaseClient();
+  // Public business data is fetched server-side with the service role so anon
+  // never needs direct SELECT access to the businesses table (which contains PII).
+  const supabase = createAdminSupabaseClient();
 
   const { data: business, error: businessError } = await supabase
     .from("businesses")
