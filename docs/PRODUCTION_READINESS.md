@@ -39,7 +39,7 @@ The remote migration history contains 25 records after these applications (9 ori
 
 ## Temporary compatibility cleanup
 
-The deployed old booking page still reads public booking data directly, so migration 0024 temporarily allows only the exact public columns it needs. The new branch reads public booking data through a server-only service-role client and passes only service IDs/names to the browser. The current old deployed page still serializes service duration and price in its HTML/RSC payload even though the intended new UI does not display them. Migration `0028_remove_temporary_public_booking_anon_access.sql` has been added and covered by a regression test, but **it has not been applied**. Apply it only after the new application deployment is READY and the public booking and availability smoke tests pass. It revokes the 0024 column grants, removes the temporary public-read policies, and drops their helper function. Do not apply it before the new page is live.
+The deployed old booking page still reads public booking data directly, so migration 0024 temporarily allows only the exact public columns it needs. The new branch reads public booking data through a server-only service-role client and passes only service IDs/names to the browser. The current old deployed page still serializes service duration and price in its HTML/RSC payload even though the intended new UI does not display them. Migration `0028_remove_temporary_public_booking_anon_access.sql` has been added and covered by a regression test, but **it has not been applied**. Apply it only after the new application deployment is READY and the public booking and availability smoke tests pass. It revokes the 0024 column grants, removes the temporary public-read policies, revokes direct SELECT on `public_staff_profiles` from anon and authenticated, removes anon access to the `extensions` schema, and drops the helper function. Do not apply it before the new page is live.
 
 ## Remaining launch prerequisites
 
@@ -51,6 +51,8 @@ The deployed old booking page still reads public booking data directly, so migra
 - **Legal/support content:** publish accurate privacy, terms, cancellation/refund and support details for the actual business operator before public launch.
 
 ## Release gate
+
+Run the full checklist in [`docs/RELEASE_SMOKE_TESTS.md`](./RELEASE_SMOKE_TESTS.md) against Preview and again against Production with dedicated test data.
 
 1. Wait for the Vercel deployment quota to reset or have the team owner resolve the quota.
 2. Deploy a Preview for the final PR head and test public booking, exact-minute availability, retry idempotency, owner dashboard, staff portal, uploads and tenant isolation.
