@@ -37,12 +37,20 @@ export async function GET(request: NextRequest) {
     await admin.from("customer_messages").update({ read_at: new Date().toISOString() })
       .eq("conversation_id", conversation.id).eq("sender_role", "business").is("read_at", null);
   }
-  return NextResponse.json({
+  const response = NextResponse.json({
     business,
     appointments: appointments || [],
     conversation: conversation ? { id: conversation.id, staff: conversation.staff } : null,
     messages,
   });
+  response.cookies.set("appointly_customer_access", getToken(request), {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/api/customer",
+    maxAge: 365 * 24 * 60 * 60,
+  });
+  return response;
 }
 
 export async function POST(request: NextRequest) {
