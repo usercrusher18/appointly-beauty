@@ -21,6 +21,7 @@ test("all SQL migrations exist and preserve additive structure", () => {
     "0011_owner_notifications.sql",
     "0012_billing_and_email_reminders.sql",
     "0013_revoke_unverified_customer_portal_tokens.sql",
+    "0014_protect_existing_customer_identity.sql",
   ]);
 });
 
@@ -170,4 +171,12 @@ test("0013 revokes legacy unverified portal tokens and defaults all tokens to un
   const sql = fs.readFileSync(path.join(migrationsDir, "0013_revoke_unverified_customer_portal_tokens.sql"), "utf8");
   assert.match(sql, /ADD COLUMN IF NOT EXISTS verified_at BOOLEAN NOT NULL DEFAULT false/);
   assert.match(sql, /UPDATE public\.customer_portal_tokens[\s\S]*?SET revoked_at = COALESCE\(revoked_at, now\(\)\)/);
+});
+
+
+test("0014 prevents public booking from changing an existing customer's name", () => {
+  const sql = fs.readFileSync(path.join(migrationsDir, "0014_protect_existing_customer_identity.sql"), "utf8");
+  assert.match(sql, /pg_get_functiondef/);
+  assert.match(sql, /full_name = public\.customers\.full_name/);
+  assert.match(sql, /CUSTOMER_IDENTITY_PROTECTION_PATCH_FAILED/);
 });
