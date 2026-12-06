@@ -64,6 +64,7 @@ export interface Staff {
   avatar_url: string | null;
   is_active: boolean;
   display_order: number;
+  auth_user_id?: string | null;
   created_at: string;
 }
 
