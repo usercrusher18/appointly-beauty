@@ -103,5 +103,14 @@ export async function POST(request: NextRequest) {
     console.error("[PUBLIC BOOKING] Conversation initialization failed:", conversationError.message);
   }
 
-  return NextResponse.json({ booking: created, access_token: token }, { status: 201 });
+  return NextResponse.json({
+    booking: {
+      appointment_id: created.appointment_id,
+      assigned_staff_id: created.assigned_staff_id,
+      start_at: created.start_at,
+      end_at: created.end_at,
+      status: created.status,
+    },
+    access_token: token,
+  }, { status: 201 });
 }
