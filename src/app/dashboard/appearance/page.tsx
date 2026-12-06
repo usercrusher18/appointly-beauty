@@ -18,6 +18,8 @@ type Settings = {
   cancellation_policy: string | null;
   booking_enabled: boolean;
   allow_customer_notes: boolean;
+  email_reminders_enabled: boolean;
+  reminder_hours_before: number;
   slot_interval_minutes: number;
   booking_lead_time_minutes: number;
   max_advance_days: number;
@@ -101,6 +103,8 @@ export default function AppearancePage() {
           cancellation_policy: settings.cancellation_policy,
           booking_enabled: settings.booking_enabled,
           allow_customer_notes: settings.allow_customer_notes,
+          email_reminders_enabled: settings.email_reminders_enabled,
+          reminder_hours_before: Number(settings.reminder_hours_before),
           slot_interval_minutes: Number(settings.slot_interval_minutes),
           booking_lead_time_minutes: Number(settings.booking_lead_time_minutes),
           max_advance_days: Number(settings.max_advance_days),
@@ -181,6 +185,8 @@ export default function AppearancePage() {
         <div><h2 className="font-semibold">{az ? "Rezervasiya qaydaları" : "Booking controls"}</h2><p className="mt-1 text-xs text-[var(--text-secondary)]">{az ? "Onlayn rezervasiyanın nə vaxt və necə qəbul ediləcəyini idarə et." : "Control when and how online bookings are accepted."}</p></div>
         <label className="flex items-center justify-between gap-4 rounded-xl bg-[var(--bg-page)] p-3"><span><span className="block text-sm font-medium">{az ? "Onlayn rezervasiyanı aktiv et" : "Enable online booking"}</span><span className="text-xs text-[var(--text-secondary)]">{az ? "Söndürüləndə müştərilər yeni rezervasiya yarada bilməyəcək." : "When disabled, customers cannot create new bookings."}</span></span><input type="checkbox" checked={settings.booking_enabled} onChange={(e) => update("booking_enabled", e.target.checked)} className="h-5 w-5 accent-[var(--accent-primary)]" /></label>
         <label className="flex items-center justify-between gap-4 rounded-xl bg-[var(--bg-page)] p-3"><span><span className="block text-sm font-medium">{az ? "Müştəri qeydlərinə icazə ver" : "Allow customer notes"}</span><span className="text-xs text-[var(--text-secondary)]">{az ? "Müştəri rezervasiya zamanı əlavə qeyd yaza bilər." : "Customers can add a note when booking."}</span></span><input type="checkbox" checked={settings.allow_customer_notes} onChange={(e) => update("allow_customer_notes", e.target.checked)} className="h-5 w-5 accent-[var(--accent-primary)]" /></label>
+        <label className="flex items-center justify-between gap-4 rounded-xl bg-[var(--bg-page)] p-3"><span><span className="block text-sm font-medium">{az ? "E-poçt xatırlatmaları" : "Email reminders"}</span><span className="text-xs text-[var(--text-secondary)]">{az ? "Müştəri e-poçtu olduqda rezervasiyadan əvvəl xatırlatma göndər." : "Send an email reminder before an appointment when the customer has an email address."}</span></span><input type="checkbox" checked={settings.email_reminders_enabled} onChange={(e) => update("email_reminders_enabled", e.target.checked)} className="h-5 w-5 accent-[var(--accent-primary)]" /></label>
+        <div className="max-w-xs"><label className={label}>{az ? "Xatırlatma neçə saat əvvəl göndərilsin?" : "Hours before appointment"}</label><input className={field} type="number" min={1} max={168} value={settings.reminder_hours_before} onChange={(e) => update("reminder_hours_before", Number(e.target.value))} /></div>
         <div className="grid gap-4 sm:grid-cols-3">
           <div><label className={label}>{az ? "Minimum öncədən (dəqiqə)" : "Minimum lead time (minutes)"}</label><input className={field} type="number" min={0} max={10080} value={settings.booking_lead_time_minutes} onChange={(e) => update("booking_lead_time_minutes", Number(e.target.value))} /></div>
           <div><label className={label}>{az ? "Maksimum öncədən (gün)" : "Maximum advance (days)"}</label><input className={field} type="number" min={1} max={365} value={settings.max_advance_days} onChange={(e) => update("max_advance_days", Number(e.target.value))} /></div>
