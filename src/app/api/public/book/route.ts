@@ -21,8 +21,12 @@ const KNOWN_BOOKING_ERRORS = new Set([
 
 export async function POST(request: NextRequest) {
   const ip = request.headers.get("x-real-ip")?.trim() || "unknown";
-  if (!(await checkRateLimit(`book:${ip}`, 15, 60_000))) {
-    return NextResponse.json({ error: "RATE_LIMITED" }, { status: 429 });
+  const rateLimit = await checkRateLimit(`book:${ip}`, 15, 60_000);
+  if (rateLimit === "limited") {
+    return NextResponse.json({ error: "RATE_LIMITED" }, { status: 429, headers: { "Retry-After": "60", "Cache-Control": "no-store" } });
+  }
+  if (rateLimit === "unavailable") {
+    return NextResponse.json({ error: "SERVICE_TEMPORARILY_UNAVAILABLE" }, { status: 503, headers: { "Retry-After": "60", "Cache-Control": "no-store" } });
   }
 
   let body: unknown;
