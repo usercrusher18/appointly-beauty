@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { PublicBookingFlow } from "@/components/PublicBookingFlow";
 import type { Business, PublicStaffProfile, Service } from "@/types/database";
 
@@ -9,7 +9,7 @@ export default async function PublicBookingPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const supabase = await createServerSupabaseClient();
+  const supabase = createAdminSupabaseClient();
 
   const { data: business, error: businessError } = await supabase
     .from("businesses")
