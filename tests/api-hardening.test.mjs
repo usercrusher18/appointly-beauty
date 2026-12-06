@@ -115,6 +115,8 @@ test("customer portal APIs require capability tokens and never trust a phone num
   const inbox = fs.readFileSync("src/app/api/dashboard/messages/route.ts", "utf8");
 
   assert.ok(portal.includes("getCustomerPortalAccess(getToken(request))"));
+  assert.ok(portal.includes("appointly_customer_access"));
+  assert.ok(portal.includes("httpOnly: true"));
   assert.ok(tokenHelper.includes('createHash("sha256")'));
   assert.ok(tokenHelper.includes("revoked_at"));
   assert.ok(tokenHelper.includes("expires_at"));
