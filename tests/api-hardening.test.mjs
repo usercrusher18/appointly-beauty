@@ -281,13 +281,13 @@ test("public and customer routes await the shared distributed rate limiter using
 
 test("JSON API bodies are bounded before parsing and reject invalid content types", () => {
   const helper = fs.readFileSync("src/lib/http.ts", "utf8");
-  assert.match(helper, /maxBytes = 64 \\* 1024/);
+  assert.match(helper, /maxBytes = 64 \* 1024/);
   assert.match(helper, /content-length/);
   assert.match(helper, /content-type/);
-  assert.match(helper, /request\\.body\\.getReader\\(\\)/);
+  assert.match(helper, /request\.body\.getReader\(\)/);
   assert.match(helper, /totalBytes > maxBytes/);
-  assert.match(helper, /reader\\.cancel\\(\\)/);
-  assert.match(helper, /JSON\\.parse\\(raw\\)/);
+  assert.match(helper, /reader\.cancel\(\)/);
+  assert.match(helper, /JSON\.parse\(raw\)/);
   for (const path of [
     "src/app/api/public/book/route.ts",
     "src/app/api/customer/portal/route.ts",
