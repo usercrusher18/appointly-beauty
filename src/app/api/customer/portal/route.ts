@@ -104,11 +104,12 @@ export async function POST(request: NextRequest) {
   }
 
   const admin = createAdminSupabaseClient();
-  const { data: latestAppointment } = await admin.from("appointments")
+  const { data: latestAppointment, error: latestAppointmentError } = await admin.from("appointments")
     .select("staff_id").eq("business_id", access.business_id)
     .eq("customer_id", access.customer_id)
     .in("status", ["pending", "confirmed", "completed"])
     .order("start_at", { ascending: false }).limit(1).maybeSingle();
+  if (latestAppointmentError) return NextResponse.json({ error: "SERVER_ERROR" }, { status: 503, headers: { "Cache-Control": "no-store" } });
 
   const { error: conversationError } = await admin
     .from("customer_conversations")
@@ -139,5 +140,5 @@ export async function POST(request: NextRequest) {
   await admin.from("customer_conversations")
     .update({ last_message_at: created.created_at, updated_at: created.created_at })
     .eq("id", conversation.id);
-  return NextResponse.json({ message: created }, { status: 201 });
+  return NextResponse.json({ message: created }, { status: 201, headers: { "Cache-Control": "private, no-store" } });
 }
