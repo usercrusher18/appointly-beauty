@@ -252,6 +252,9 @@ test("message inboxes return the latest bounded history and only mark returned m
 test("public and customer routes await the shared distributed rate limiter using trusted proxy IP", () => {
   const limiter = fs.readFileSync("src/lib/rate-limit.ts", "utf8");
   assert.ok(limiter.includes('admin.rpc("consume_api_rate_limit"'));
+  assert.ok(limiter.includes("getTrustedClientIp"));
+  assert.ok(limiter.includes("isIP(candidate)"));
+  assert.ok(limiter.includes('"local-development"'));
   assert.ok(limiter.includes("Promise<RateLimitResult>"));
   assert.ok(limiter.includes('return "unavailable"'));
   assert.ok(limiter.includes('return data === true ? "allowed" : "limited"'));
@@ -261,7 +264,8 @@ test("public and customer routes await the shared distributed rate limiter using
     "src/app/api/customer/portal/route.ts",
   ]) {
     const route = fs.readFileSync(path, "utf8");
-    assert.ok(route.includes('request.headers.get("x-real-ip")'));
+    assert.ok(route.includes("getTrustedClientIp(request)"));
+    assert.ok(route.includes('error: "SERVICE_TEMPORARILY_UNAVAILABLE"'));
     assert.ok(route.includes("await checkRateLimit("));
     assert.ok(!route.includes('headers.get("x-forwarded-for")'));
   }
