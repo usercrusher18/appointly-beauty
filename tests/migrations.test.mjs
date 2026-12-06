@@ -296,3 +296,12 @@ test("0023 makes booking retries atomic and limits execution to the service role
   assert.match(sql, /REVOKE ALL ON FUNCTION public\.create_public_booking_idempotent/);
   assert.match(sql, /TO service_role/);
 });
+
+
+test("0017 replaces reminder functions directly and handles removed emails safely", () => {
+  const sql = fs.readFileSync(path.join(migrationsDir, "0017_harden_email_reminder_lifecycle.sql"), "utf8");
+  assert.equal((sql.match(/CREATE OR REPLACE FUNCTION/g) || []).length, 2);
+  assert.ok(sql.includes("status = 'cancelled'"));
+  assert.ok(sql.includes("attempt_count = 0"));
+  assert.ok(!sql.includes("pg_get_functiondef"));
+});
