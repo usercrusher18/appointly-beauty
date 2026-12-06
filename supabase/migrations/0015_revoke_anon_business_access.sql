@@ -12,6 +12,7 @@ DROP POLICY IF EXISTS services_public_read_active ON public.services;
 DROP POLICY IF EXISTS business_working_hours_public_read ON public.business_working_hours;
 DROP POLICY IF EXISTS staff_working_hours_public_read ON public.staff_working_hours;
 DROP POLICY IF EXISTS staff_services_public_read ON public.staff_services;
+DROP POLICY IF EXISTS staff_public_read ON public.staff;
 
 REVOKE ALL PRIVILEGES ON TABLE public.businesses FROM PUBLIC, anon;
 REVOKE ALL PRIVILEGES ON TABLE public.services FROM PUBLIC, anon;
