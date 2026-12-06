@@ -196,6 +196,11 @@ export const en = {
     activate: "Activate",
     saveStaffSuccess: "Staff member saved.",
     invalidAvatar: "Only JPG, PNG, or WEBP images up to 2MB are allowed.",
+    inviteAccess: "Invite account",
+    accessActive: "Account active",
+    inviteSent: "Invitation email sent.",
+    inviteEmailRequired: "Add an email address for this staff member first",
+    inviteFailed: "Invitation failed. Check the email service and address.",
   },
   services: {
     title: "Services",
