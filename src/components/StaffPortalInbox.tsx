@@ -7,8 +7,10 @@ import { createClient } from "@/lib/supabase/client";
 type Conversation = { id: string; customer_id: string; last_message_at: string; customer?: { full_name: string; phone: string } | null };
 type Message = { id: string; conversation_id: string; sender_role: "customer" | "business" | "staff"; body: string; created_at: string };
 
-export function StaffPortalInbox({ staffName, businessName }: { staffName: string; businessName: string }) {
+export function StaffPortalInbox() {
   const router = useRouter();
+  const [staffName, setStaffName] = useState("");
+  const [businessName, setBusinessName] = useState("");
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
   const [selectedId, setSelectedId] = useState("");
@@ -19,9 +21,20 @@ export function StaffPortalInbox({ staffName, businessName }: { staffName: strin
 
   const load = useCallback(async () => {
     try {
+      const auth = await createClient().auth.getSession();
+      if (!auth.data.session) {
+        router.replace("/login?next=/staff-portal");
+        return;
+      }
       const res = await fetch("/api/staff-portal/messages", { cache: "no-store" });
       const json = await res.json();
+      if (res.status === 401) {
+        router.replace("/login?next=/staff-portal");
+        return;
+      }
       if (!res.ok) throw new Error("Söhbətlər yüklənmədi.");
+      setStaffName(json.staff || "");
+      setBusinessName(json.business || "");
       setConversations(json.conversations || []);
       setMessages(json.messages || []);
       setSelectedId((current) => current || json.conversations?.[0]?.id || "");
@@ -31,7 +44,7 @@ export function StaffPortalInbox({ staffName, businessName }: { staffName: strin
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [router]);
 
   useEffect(() => {
     load();
