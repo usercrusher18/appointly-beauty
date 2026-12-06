@@ -35,7 +35,6 @@ export default function CustomerAppointmentsPage() {
   }, []);
 
   const load = useCallback(async () => {
-    if (!token) return;
     try {
       const res = await fetch("/api/customer/portal", {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
@@ -68,13 +67,13 @@ export default function CustomerAppointmentsPage() {
 
   async function sendMessage(event: FormEvent) {
     event.preventDefault();
-    if (!draft.trim() || !token || sending) return;
+    if (!draft.trim() || sending) return;
     setSending(true);
     setError("");
     try {
       const res = await fetch("/api/customer/portal", {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         body: JSON.stringify({ body: draft.trim() }),
       });
       const json = await res.json();
