@@ -1,4 +1,6 @@
 import { notFound } from "next/navigation";
+import Image from "next/image";
+import { isNextImageOptimizableUrl } from "@/lib/images";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { PublicBookingFlow } from "@/components/PublicBookingFlow";
 import type { PublicBookingBusiness, PublicBookingService, PublicBookingStaff } from "@/components/PublicBookingFlow";
@@ -31,7 +33,7 @@ export default async function PublicBookingPage({
     return (
       <main className="flex min-h-screen items-center justify-center bg-[var(--bg-page)] p-6">
         <section className="w-full max-w-lg rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-8 text-center">
-          {business.logo_url && <img src={business.logo_url} alt="" className="mx-auto mb-4 h-16 w-16 rounded-2xl object-cover" />}
+          {business.logo_url && <Image src={business.logo_url} alt="" width={64} height={64} unoptimized={!isNextImageOptimizableUrl(business.logo_url)} className="mx-auto mb-4 h-16 w-16 rounded-2xl object-cover" />}
           <h1 className="text-xl font-semibold">{business.name}</h1>
           <p className="mt-3 text-sm text-[var(--text-secondary)]">Onlayn rezervasiyalar müvəqqəti dayandırılıb. Please contact the salon directly.</p>
           {business.phone && <a className="mt-5 inline-flex rounded-xl bg-[var(--accent-primary)] px-4 py-2.5 text-sm font-medium text-white" href={`tel:${business.phone}`}>{business.phone}</a>}
