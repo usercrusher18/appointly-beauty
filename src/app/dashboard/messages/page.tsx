@@ -10,7 +10,7 @@ type Conversation = {
   customer?: { full_name: string; phone: string } | null;
   staff?: { display_name: string } | null;
 };
-type Message = { id: string; conversation_id: string; sender_role: "customer" | "business"; body: string; created_at: string; read_at: string | null };
+type Message = { id: string; conversation_id: string; sender_role: "customer" | "business" | "staff"; body: string; created_at: string; read_at: string | null };
 
 export default function MessagesInboxPage() {
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -102,7 +102,7 @@ export default function MessagesInboxPage() {
               </header>
               <div className="flex-1 space-y-3 overflow-y-auto p-4">
                 {visibleMessages.map((m) => (
-                  <div key={m.id} className={m.sender_role === "business" ? "ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-[var(--accent-primary)] p-3 text-sm text-white" : "mr-auto max-w-[85%] rounded-2xl rounded-bl-sm bg-[var(--bg-page)] p-3 text-sm"}>
+                  <div key={m.id} className={m.sender_role !== "customer" ? "ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-[var(--accent-primary)] p-3 text-sm text-white" : "mr-auto max-w-[85%] rounded-2xl rounded-bl-sm bg-[var(--bg-page)] p-3 text-sm"}>
                     <p>{m.body}</p>
                     <p className="mt-1 text-right text-[10px] opacity-70">{new Date(m.created_at).toLocaleString("az-AZ", { hour: "2-digit", minute: "2-digit" })}</p>
                   </div>
