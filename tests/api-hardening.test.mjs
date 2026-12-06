@@ -96,3 +96,12 @@ test("staff working_hours validation enforces 7 unique weekdays (0-6)", () => {
   const valSrc = fs.readFileSync("src/lib/validation.ts", "utf8");
   assert.match(valSrc, /new Set\(arr\.map\(\(w\) => w\.weekday\)\)\.size === 7/);
 });
+
+
+test("public availability validates exact HH:MM requests and calculates minute-level slots", () => {
+  const src = fs.readFileSync("src/app/api/public/availability/route.ts", "utf8");
+  assert.match(src, /requestedTime/);
+  assert.match(src, /2\[0-3\]/);
+  assert.match(src, /requestedTime \? 1 : business\.slot_interval_minutes/);
+  assert.match(src, /slot\.time === requestedTime/);
+});
