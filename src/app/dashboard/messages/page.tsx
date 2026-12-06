@@ -21,11 +21,16 @@ export default function MessagesInboxPage() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
 
+  const fetchInbox = useCallback(async () => {
+    const res = await fetch("/api/dashboard/messages", { cache: "no-store" });
+    const json = await res.json();
+    if (!res.ok) throw new Error("Mesajlar yüklənmədi.");
+    return json;
+  }, []);
+
   const load = useCallback(async () => {
     try {
-      const res = await fetch("/api/dashboard/messages", { cache: "no-store" });
-      const json = await res.json();
-      if (!res.ok) throw new Error("Mesajlar yüklənmədi.");
+      const json = await fetchInbox();
       setConversations(json.conversations || []);
       setMessages(json.messages || []);
       setSelectedId((current) => current || json.conversations?.[0]?.id || "");
@@ -35,13 +40,31 @@ export default function MessagesInboxPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [fetchInbox]);
 
   useEffect(() => {
-    load();
-    const timer = window.setInterval(load, 7000);
-    return () => window.clearInterval(timer);
-  }, [load]);
+    let active = true;
+    const syncInbox = async () => {
+      try {
+        const json = await fetchInbox();
+        if (!active) return;
+        setConversations(json.conversations || []);
+        setMessages(json.messages || []);
+        setSelectedId((current) => current || json.conversations?.[0]?.id || "");
+        setError("");
+      } catch (e) {
+        if (active) setError(e instanceof Error ? e.message : "Xəta baş verdi.");
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    void syncInbox();
+    const timer = window.setInterval(() => { void syncInbox(); }, 7000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [fetchInbox]);
 
   const active = conversations.find((c) => c.id === selectedId) || null;
   const visibleMessages = useMemo(
