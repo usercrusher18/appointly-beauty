@@ -194,7 +194,7 @@ test("public booking page uses server-only admin access instead of exposing busi
   const sql = fs.readFileSync("supabase/migrations/0015_revoke_anon_business_access.sql", "utf8");
   assert.ok(page.includes("createAdminSupabaseClient"));
   assert.ok(!page.includes("createServerSupabaseClient"));
-  assert.match(sql, /REVOKE ALL PRIVILEGES ON TABLE public\.businesses FROM anon/);
+  assert.match(sql, /REVOKE ALL PRIVILEGES ON TABLE public\.businesses FROM PUBLIC, anon/);
 });
 
 
