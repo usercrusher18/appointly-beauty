@@ -1,3 +1,4 @@
+import { readJsonBody } from "@/lib/http";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getAuthenticatedBusiness } from "@/lib/auth-business";
@@ -17,7 +18,14 @@ export async function POST(request: NextRequest) {
   if (rateLimit === "unavailable") {
     return NextResponse.json({ error: "SERVICE_TEMPORARILY_UNAVAILABLE" }, { status: 503, headers: { "Retry-After": "60", "Cache-Control": "no-store" } });
   }
-  const body = await request.json().catch(() => null);
+  const bodyResult = await readJsonBody(request);
+  if (!bodyResult.ok) {
+    return NextResponse.json(
+      { error: bodyResult.status === 413 ? "PAYLOAD_TOO_LARGE" : "VALIDATION" },
+      { status: bodyResult.status, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+  const body = bodyResult.data;
   const parsed = schema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "VALIDATION" }, { status: 400 });
 
