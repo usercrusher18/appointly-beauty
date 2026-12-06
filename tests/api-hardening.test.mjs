@@ -293,5 +293,5 @@ test("reminder worker does not revive exhausted stale jobs or overwrite cancelle
   const worker = fs.readFileSync("src/app/api/cron/email-reminders/route.ts", "utf8");
   assert.ok(worker.includes("STALE_SEND_LEASE_EXHAUSTED"));
   assert.match(worker, /\.gte\("attempt_count", 3\)/);
-  assert.match(worker, /\.eq\("id", reminder\.id"\)\.eq\("status", "sending"\)/);
+  assert.match(worker, /\.eq\("id", reminder\.id\)\.eq\("status", "sending"\)/);
 });
