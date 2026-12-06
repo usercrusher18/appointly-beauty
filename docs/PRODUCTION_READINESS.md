@@ -1,35 +1,60 @@
-# Production readiness gate — 6 December 2026
+# Production readiness — 6 December 2026
 
-## Current decision
+## Current status
 
-**Do not merge or deploy this branch to Production yet.** Code changes and SQL migrations are prepared in the draft PR, but several live-service prerequisites remain open. This checklist is intentionally conservative: customer booking, contact details and salon schedules must not be exposed or silently fail.
+**Database hardening migrations 0012–0027 are applied to the connected Production Supabase project and verified. The application branch is not yet deployed. Do not run `supabase db push` until migration history is standardized.**
 
-## Critical live Supabase findings
+The Production Vercel deployment is still on the previous `main` commit `b6b77442e52d5635e257403426984b15844f2a49`. A small compatibility hotfix is committed on `main` at `a63cc18b37d06b6d4f45159438715b40a4570093`, but it has not been deployed. The Vercel deployment API rejected a new deployment because the team exceeded its 100-deployments-per-day quota; the response requires waiting 24 hours or resolving the plan limit. No Vercel CLI is installed in the available runtime, so the CLI fallback is unavailable.
 
-- The connected Production database still grants the `anon` role broad table privileges, including access to `businesses`. The current public-read policy can expose owner and salon data. Migration 0015 revokes anonymous access to private business, customer, appointment, service, staff and schedule tables while retaining read-only access to public subscription plans.
-- Migrations 0012–0021 have not been applied. In particular, migration 0018 is required for the shared rate limiter. The updated application fails closed with a temporary-unavailable response if the limiter cannot be reached; it must not be deployed ahead of that migration.
-- The migration history contains two `owner_notifications` entries. Reconcile their versions and actual schema effects before applying pending migrations. Do not blindly run `supabase db push`.
-- Supabase Auth leaked-password protection is currently disabled. Enable it in the Supabase Auth security settings before accepting real customer accounts.
-- The `btree_gist` extension is installed in the `public` schema. Migration 0021 moves it into `extensions`.
+## Verified Production database changes
 
-## Features that must not be advertised as active yet
+- Migration 0012 created the billing ledger, webhook-event table, reminder queue, business reminder settings and queue triggers.
+- Migration 0013 marked old customer portal tokens unverified and revoked every existing unrevoked token.
+- Migration 0014 protected an existing customer's name from being overwritten by an unauthenticated public booking.
+- Migration 0015 removed broad anonymous table access and public-read policies from salon internals.
+- Migration 0016 added the minute-precision appointment constraint. Preflight found 0 violations across 5 existing appointments.
+- Migration 0017 hardened reminder cancellation and retry-reset behavior. It now replaces functions directly rather than patching PostgreSQL's formatted function source.
+- Migration 0018 installed the shared atomic rate limiter. A smoke test called the RPC and removed its temporary test bucket.
+- Migration 0019 added database-level monthly booking and staff-plan limits.
+- Migration 0020 added atomic business onboarding.
+- Migration 0021 moved `btree_gist` to the `extensions` schema.
+- Migration 0022 optimized 14 owner RLS predicates.
+- Migration 0023 added database-level idempotency for public booking retries.
+- Migration 0024 is a **temporary compatibility bridge** for the currently deployed older booking page. It grants only selected public columns, not table-wide SELECT access.
+- Migration 0025 moved the active-business predicate behind a restricted helper.
+- Migration 0026 scoped 14 owner-only RLS policies to `authenticated`, not `PUBLIC`.
+- Migration 0027 moved the SECURITY DEFINER helper out of the exposed `public` API schema.
 
-- **Customer portal/chat:** unverified portal tokens were revoked. There is not yet a complete verified phone/email OTP issuance and verification flow. Do not re-enable unverified bearer tokens.
-- **Email reminders:** no Resend or Cron secrets are currently configured in Vercel, and no scheduled worker is committed. The public booking form does not collect email; salon owners must add a customer's email before that customer can receive reminders.
-- **Payments:** billing and payment-ledger foundations exist, but live checkout and verified payment webhooks are not active. Do not show a paid subscription as purchased or paid without verified provider confirmation.
+Post-migration checks confirmed:
+- Anonymous users do not have table-wide SELECT on `businesses`, `customers`, `appointments`, or rate-limit storage.
+- Anonymous users cannot read `businesses.email` or `businesses.owner_id`.
+- Owner-only RLS policies are scoped to `authenticated`.
+- The idempotent booking RPC, distributed rate-limit RPC, onboarding RPC and minute-precision constraint exist.
+- `btree_gist` is in `extensions`.
+- Supabase Performance Advisor no longer reports the earlier 14 RLS-initplan warnings or multiple permissive policy warnings.
 
-## Required before public launch
+## Migration history caveat
 
-1. Reconcile the duplicate migration history and review the SQL for 0012–0021.
-2. Apply the migrations to a staging project first; verify RLS, anonymous access, booking conflicts, plan limits, onboarding and rollback behavior.
-3. Apply the reviewed migrations to Production in order, then re-run Supabase security and performance advisors.
-4. Enable leaked-password protection and confirm Auth redirect URLs include the production `/reset-password` path.
-5. Configure and test the email provider and a scheduler before enabling reminders.
-6. Complete a verified OTP flow before enabling customer portal access or chat.
-7. Publish accurate Privacy Policy, Terms, cancellation/refund information and a real support contact. These require the legal business identity, contact details and retention practices; do not invent them.
-8. Run a Vercel Preview smoke test for public booking, owner dashboard, staff portal, upload, cancellation/rescheduling and customer data isolation.
-9. Only then approve and merge the PR, followed by a monitored Production deployment.
+The remote migration history contains 21 records after these applications. The original history still contains two entries named `owner_notifications`. The remote versions are timestamped, while repository migration files use four-digit prefixes. The SQL is now applied and recorded by Supabase, but this naming/history mismatch still needs a controlled standardization before anyone uses the Supabase CLI to push local migrations. Never run `supabase db push` blindly.
 
-## Deployment status
+## Temporary compatibility cleanup
 
-At the time of this review, no Production deployment or live database migration was performed by this audit. Vercel's deployment API reported the daily deployment quota had been reached, so a fresh Preview could not be created. CI results must be green on the final PR head before approval.
+The deployed old booking page still reads public booking data directly, so migration 0024 temporarily allows only the exact public columns it needs. The new branch reads public booking data through a server-only service-role client. **After the new application deployment is READY and the public booking smoke test passes, add and apply a follow-up migration to revoke the 0024 column grants and drop its temporary public-read policies. Do not apply that cleanup before the new page is live.**
+
+## Remaining launch prerequisites
+
+- **Vercel deployment:** blocked by the team's daily deployment quota. Current app code is not live; no Preview smoke test has been completed.
+- **Supabase Auth leaked-password protection:** disabled. Supabase's current documentation says this feature requires Pro or higher; the connected Supabase organization is on the Free plan. This cannot be enabled through the available connector, and no plan upgrade was made.
+- **Email reminders:** Vercel currently has no `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, or `CRON_SECRET`. The app correctly refuses to enable reminders until configured.
+- **Payments:** no Payriff credentials or verified webhook deployment are configured. Do not represent paid plans as purchased until provider verification is active.
+- **Customer portal/chat:** old unverified tokens have been revoked. Do not re-enable customer portal access until verified phone/email ownership checks are implemented.
+- **Legal/support content:** publish accurate privacy, terms, cancellation/refund and support details for the actual business operator before public launch.
+
+## Release gate
+
+1. Wait for the Vercel deployment quota to reset or have the team owner resolve the quota.
+2. Deploy a Preview for the final PR head and test public booking, exact-minute availability, retry idempotency, owner dashboard, staff portal, uploads and tenant isolation.
+3. Deploy the merged code to Production and verify the public booking page before removing the compatibility bridge.
+4. Apply a cleanup migration to remove migration 0024's temporary public column grants and read policies.
+5. Re-run Supabase advisors and confirm no new warnings beyond the Free-plan leaked-password setting.
+6. Configure and test Resend/Cron and Payriff separately before enabling those product features.
