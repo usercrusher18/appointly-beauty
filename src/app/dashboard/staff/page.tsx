@@ -174,8 +174,9 @@ export default function StaffManagementPage() {
     });
 
     setSaving(false);
+    const result = await res.json().catch(() => ({}));
     if (!res.ok) {
-      setError(t.common.errorGeneric);
+      setError(result.error === "STAFF_LIMIT_REACHED" ? t.staff.staffLimitReached : t.common.errorGeneric);
       return;
     }
     setShowModal(false);
