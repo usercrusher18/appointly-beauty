@@ -1,5 +1,21 @@
 import { z } from "zod";
 
+const salonAssetUrlSchema = z.string().trim().url().max(2048).refine((value) => {
+  try {
+    const configuredUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    if (!configuredUrl) return false;
+    const configured = new URL(configuredUrl);
+    const asset = new URL(value);
+    return asset.protocol === "https:"
+      && asset.origin === configured.origin
+      && /^\/storage\/v1\/object\/public\/salon-assets\/[0-9a-f-]{36}\/(?:logos|covers|staff-avatars)\/[0-9a-f-]{36}\.(?:jpg|png|webp)$/i.test(asset.pathname)
+      && !asset.search
+      && !asset.hash;
+  } catch {
+    return false;
+  }
+}, { message: "Image must be uploaded to the salon-assets bucket" });
+
 export const workingHourSchema = z
   .object({
     weekday: z.number().int().min(0).max(6),
@@ -39,7 +55,7 @@ export const staffSchema = z.object({
   phone: z.string().trim().max(40).nullable().optional(),
   email: z.string().trim().email().nullable().optional().or(z.literal("")),
   bio: z.string().trim().max(500).nullable().optional(),
-  avatar_url: z.string().trim().url().nullable().optional().or(z.literal("")),
+  avatar_url: salonAssetUrlSchema.nullable().optional().or(z.literal("")),
   is_active: z.boolean().default(true),
   display_order: z.number().int().min(0).max(999).default(0),
   working_hours: z
