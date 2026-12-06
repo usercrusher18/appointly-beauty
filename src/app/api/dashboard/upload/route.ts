@@ -29,6 +29,10 @@ export async function POST(request: NextRequest) {
   if (!ctx) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
 
   const { supabase, business } = ctx;
+  const rateLimit = await checkRateLimit(`business-uploads:${business.id}`, 20, 60 * 60_000);
+  if (rateLimit === "limited") return NextResponse.json({ error: "RATE_LIMITED" }, { status: 429, headers: { "Retry-After": "3600" } });
+  if (rateLimit === "unavailable") return NextResponse.json({ error: "SERVICE_TEMPORARILY_UNAVAILABLE" }, { status: 503, headers: { "Retry-After": "60" } });
+
   const declaredLength = request.headers.get("content-length");
   if (declaredLength !== null) {
     const length = Number(declaredLength);
