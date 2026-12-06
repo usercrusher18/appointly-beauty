@@ -252,7 +252,9 @@ test("message inboxes return the latest bounded history and only mark returned m
 test("public and customer routes await the shared distributed rate limiter using trusted proxy IP", () => {
   const limiter = fs.readFileSync("src/lib/rate-limit.ts", "utf8");
   assert.ok(limiter.includes('admin.rpc("consume_api_rate_limit"'));
-  assert.ok(limiter.includes("Promise<boolean>"));
+  assert.ok(limiter.includes("Promise<RateLimitResult>"));
+  assert.ok(limiter.includes('return "unavailable"'));
+  assert.ok(limiter.includes('return data === true ? "allowed" : "limited"'));
   for (const path of [
     "src/app/api/public/book/route.ts",
     "src/app/api/public/availability/route.ts",
@@ -262,5 +264,11 @@ test("public and customer routes await the shared distributed rate limiter using
     assert.ok(route.includes('request.headers.get("x-real-ip")'));
     assert.ok(route.includes("await checkRateLimit("));
     assert.ok(!route.includes('headers.get("x-forwarded-for")'));
+  const invite = fs.readFileSync("src/app/api/dashboard/staff/invite/route.ts", "utf8");
+  assert.ok(invite.includes("await checkRateLimit("));
+  assert.ok(invite.includes('rateLimit === "unavailable"'));
+  const booking = fs.readFileSync("src/app/api/public/book/route.ts", "utf8");
+  assert.ok(booking.includes("booking }, { status: 201"));
+  assert.ok(booking.includes("Appointment follow-up lookup failed"));
   }
 });
