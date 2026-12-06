@@ -118,7 +118,7 @@ export async function GET(request: NextRequest) {
       appointments: (staffAppointments || []).filter((a) => a.staff_id === id),
     }));
 
-  const slots = computeServiceAvailability({
+    const slots = computeServiceAvailability({
       dateStr,
       durationMinutes: service.duration_minutes,
       slotIntervalMinutes: requestedTime ? 1 : business.slot_interval_minutes,
@@ -130,7 +130,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({
       slots: requestedTime ? slots.filter((slot) => slot.time === requestedTime) : slots,
-    });
+    }, { headers: { "Cache-Control": "no-store" } });
   }
 
   // Legacy single-calendar business (no staff assigned to service)
@@ -167,5 +167,5 @@ export async function GET(request: NextRequest) {
 
   return NextResponse.json({
     slots: requestedTime ? slots.filter((slot) => slot.time === requestedTime) : slots,
-  });
+  }, { headers: { "Cache-Control": "no-store" } });
 }
