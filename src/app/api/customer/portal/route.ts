@@ -37,7 +37,7 @@ export async function GET(request: NextRequest) {
       .limit(100);
     messages = data || [];
     await admin.from("customer_messages").update({ read_at: new Date().toISOString() })
-      .eq("conversation_id", conversation.id).eq("sender_role", "business").is("read_at", null);
+      .eq("conversation_id", conversation.id).in("sender_role", ["business", "staff"]).is("read_at", null);
   }
   const response = NextResponse.json({
     business,
