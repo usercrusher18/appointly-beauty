@@ -24,6 +24,7 @@ export function minutesToTime(totalMinutes: number): string;
 export function localDateTimeToUtcMs(dateStr: string, minutesFromMidnight: number, timeZone?: string): number;
 export function getWeekday(dateStr: string): number;
 export function getLocalDateString(date?: Date, timeZone?: string): string;
+export function isValidDateString(dateStr: string): boolean;
 export function intervalsOverlap(aStart: number, aEnd: number, bStart: number, bEnd: number): boolean;
 
 export function computeSingleCalendarSlots(params: {
