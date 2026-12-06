@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ExternalLink, ImagePlus, Palette, Save, UploadCloud } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
 
@@ -38,22 +38,27 @@ export default function AppearancePage() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  const load = async () => {
-    setLoading(true);
-    try {
-      const res = await fetch("/api/dashboard/business-settings", { cache: "no-store" });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "LOAD_FAILED");
-      setSettings(json.business);
-      setError("");
-    } catch {
-      setError(az ? "Parametrlər yüklənmədi." : "Settings could not be loaded.");
-    } finally {
-      setLoading(false);
-    }
-  };
+  const fetchSettings = useCallback(async () => {
+    const res = await fetch("/api/dashboard/business-settings", { cache: "no-store" });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.error || "LOAD_FAILED");
+    return json.business as Settings;
+  }, []);
 
-  useEffect(() => { void load(); }, []);
+  useEffect(() => {
+    let active = true;
+    void fetchSettings().then((business) => {
+      if (!active) return;
+      setSettings(business);
+      setError("");
+      setLoading(false);
+    }).catch(() => {
+      if (!active) return;
+      setError("LOAD_FAILED");
+      setLoading(false);
+    });
+    return () => { active = false; };
+  }, [fetchSettings]);
 
   const update = <K extends keyof Settings>(key: K, value: Settings[K]) => {
     setSettings((current) => current ? { ...current, [key]: value } : current);
