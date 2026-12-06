@@ -79,6 +79,8 @@ export default async function PublicBookingPage({
         slug: business.slug,
         name: business.name,
         description: business.description,
+        booking_notice: business.booking_notice,
+        cancellation_policy: business.cancellation_policy,
         logo_url: business.logo_url,
         cover_image_url: business.cover_image_url,
         brand_primary_color: business.brand_primary_color,
