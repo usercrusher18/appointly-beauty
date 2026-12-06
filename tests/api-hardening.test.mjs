@@ -187,3 +187,12 @@ test("public booking cannot rename an existing customer or reassign an existing 
   assert.match(sql, /full_name = public\.customers\.full_name/);
   assert.match(sql, /RAISE EXCEPTION 'CUSTOMER_IDENTITY_PROTECTION_PATCH_FAILED'/);
 });
+
+
+test("public booking page uses server-only admin access instead of exposing businesses to anon", () => {
+  const page = fs.readFileSync("src/app/book/[slug]/page.tsx", "utf8");
+  const sql = fs.readFileSync("supabase/migrations/0015_revoke_anon_business_access.sql", "utf8");
+  assert.ok(page.includes("createAdminSupabaseClient"));
+  assert.ok(!page.includes("createServerSupabaseClient"));
+  assert.match(sql, /REVOKE ALL PRIVILEGES ON TABLE public\.businesses FROM anon/);
+});
