@@ -26,7 +26,7 @@ REVOKE SELECT (
 REVOKE SELECT (business_id, staff_id, service_id)
   ON public.staff_services FROM anon;
 
-REVOKE ALL PRIVILEGES ON public.public_staff_profiles FROM PUBLIC, anon;
+REVOKE ALL PRIVILEGES ON public.public_staff_profiles FROM PUBLIC, anon, authenticated;
 
 -- The helper was created solely for the temporary anon-facing RLS policies.
 -- Remove it after those policies are gone so it cannot become a stale RPC.
