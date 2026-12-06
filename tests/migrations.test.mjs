@@ -108,7 +108,7 @@ test("0005 customer portal migration keeps customer credentials and messages pri
   assert.match(sql, /CREATE TABLE IF NOT EXISTS public\.customer_portal_tokens/);
   assert.match(sql, /CREATE TABLE IF NOT EXISTS public\.customer_conversations/);
   assert.match(sql, /CREATE TABLE IF NOT EXISTS public\.customer_messages/);
-  assert.match(sql, /REVOKE ALL ON public\.customer_messages FROM anon, authenticated/);
+  assert.match(sql, /REVOKE ALL ON public\.customer_messages FROM PUBLIC, anon, authenticated/);
   assert.match(sql, /security_invoker = true, security_barrier = true/);
 });
 
@@ -191,7 +191,7 @@ test("0014 prevents public booking from changing an existing customer's name", (
 
 test("0015 revokes direct anonymous access to the businesses table", () => {
   const sql = fs.readFileSync(path.join(migrationsDir, "0015_revoke_anon_business_access.sql"), "utf8");
-  assert.match(sql, /REVOKE ALL PRIVILEGES ON TABLE public\.businesses FROM anon/);
+  assert.match(sql, /REVOKE ALL PRIVILEGES ON TABLE public\.businesses FROM PUBLIC, anon/);
 });
 
 
@@ -253,9 +253,9 @@ test("0015 removes anonymous access to salon internals, including service and sc
   assert.ok(sql.includes("DROP POLICY IF EXISTS business_working_hours_public_read"));
   assert.ok(sql.includes("DROP POLICY IF EXISTS staff_working_hours_public_read"));
   assert.ok(sql.includes("DROP POLICY IF EXISTS staff_services_public_read"));
-  assert.ok(sql.includes("REVOKE ALL PRIVILEGES ON TABLE public.services FROM anon"));
-  assert.ok(sql.includes("REVOKE ALL PRIVILEGES ON TABLE public.staff_working_hours FROM anon"));
-  assert.ok(sql.includes("REVOKE ALL PRIVILEGES ON public.public_staff_profiles FROM anon"));
+  assert.ok(sql.includes("REVOKE ALL PRIVILEGES ON TABLE public.services FROM PUBLIC, anon"));
+  assert.ok(sql.includes("REVOKE ALL PRIVILEGES ON TABLE public.staff_working_hours FROM PUBLIC, anon"));
+  assert.ok(sql.includes("REVOKE ALL PRIVILEGES ON public.public_staff_profiles FROM PUBLIC, anon"));
 });
 
 test("0019 counts every non-cancelled appointment and checks staff activation and reassignment", () => {
