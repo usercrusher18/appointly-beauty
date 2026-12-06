@@ -118,6 +118,15 @@ export const az = {
     hasAccount: "Artıq hesabınız var?",
     forgotLink: "Şifrəni unutmusunuz?",
     resetSent: "Şifrə sıfırlama təlimatı e-poçtunuza göndərildi.",
+    resetPasswordTitle: "Yeni şifrə təyin et",
+    resetPasswordButton: "Şifrəni yenilə",
+    newPassword: "Yeni şifrə",
+    confirmPassword: "Yeni şifrəni təkrarla",
+    passwordMismatch: "Şifrələr eyni deyil.",
+    passwordMinLength: "Şifrə ən azı 10 simvol olmalıdır.",
+    passwordUpdated: "Şifrən yeniləndi. İndi hesabına daxil ola bilərsən.",
+    invalidResetLink: "Sıfırlama linki etibarsızdır və ya vaxtı bitib. Yeni link tələb et.",
+
     signupSuccess: "Hesab yaradıldı! E-poçtunuzu təsdiqləyin və ya davam edin.",
   },
   dashboard: {
