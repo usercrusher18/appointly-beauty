@@ -85,8 +85,8 @@ test("0004_atomic_crud_rpcs.sql revokes PUBLIC and anon before granting EXECUTE 
     "update_service_atomic",
   ];
   for (const fn of funcs) {
-    const revokeMatch = sql004.match(new RegExp(`REVOKE ALL ON FUNCTION public\\.${fn}\\([^)]+\\) FROM PUBLIC, anon;`));
-    const grantMatch = sql004.match(new RegExp(`GRANT EXECUTE ON FUNCTION public\\.${fn}\\([^)]+\\) TO authenticated;`));
+    const revokeMatch = sql004.match(new RegExp(`REVOKE ALL ON FUNCTION public\.${fn}\\([^)]+\\) FROM PUBLIC, anon;`));
+    const grantMatch = sql004.match(new RegExp(`GRANT EXECUTE ON FUNCTION public\.${fn}\\([^)]+\\) TO authenticated;`));
     assert.ok(revokeMatch, `Missing REVOKE for ${fn}`);
     assert.ok(grantMatch, `Missing GRANT for ${fn}`);
     assert.ok(revokeMatch.index < grantMatch.index, `REVOKE must precede GRANT for ${fn}`);
@@ -154,11 +154,11 @@ test("0011 creates owner-only in-app notifications for public bookings and custo
 
 test("0012 keeps payment state server-owned and queues customer email reminders privately", () => {
   const sql = fs.readFileSync(path.join(migrationsDir, "0012_billing_and_email_reminders.sql"), "utf8");
-  assert.match(sql, /CREATE TABLE IF NOT EXISTS public\\.billing_payments/);
-  assert.match(sql, /CREATE TABLE IF NOT EXISTS public\\.payment_webhook_events/);
-  assert.match(sql, /REVOKE ALL ON public\\.payment_webhook_events FROM PUBLIC, anon, authenticated/);
-  assert.match(sql, /CREATE TABLE IF NOT EXISTS public\\.appointment_email_reminders/);
-  assert.match(sql, /REVOKE ALL ON public\\.appointment_email_reminders FROM PUBLIC, anon, authenticated/);
+  assert.match(sql, /CREATE TABLE IF NOT EXISTS public\.billing_payments/);
+  assert.match(sql, /CREATE TABLE IF NOT EXISTS public\.payment_webhook_events/);
+  assert.match(sql, /REVOKE ALL ON public\.payment_webhook_events FROM PUBLIC, anon, authenticated/);
+  assert.match(sql, /CREATE TABLE IF NOT EXISTS public\.appointment_email_reminders/);
+  assert.match(sql, /REVOKE ALL ON public\.appointment_email_reminders FROM PUBLIC, anon, authenticated/);
   assert.match(sql, /queue_appointment_email_reminder/);
   assert.match(sql, /queue_reminders_after_customer_email_update/);
   assert.match(sql, /email_reminders_enabled BOOLEAN NOT NULL DEFAULT false/);
