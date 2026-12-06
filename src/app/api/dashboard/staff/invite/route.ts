@@ -27,8 +27,7 @@ export async function POST(request: NextRequest) {
   if (!staff.email) return NextResponse.json({ error: "STAFF_EMAIL_REQUIRED" }, { status: 400 });
   if (staff.auth_user_id) return NextResponse.json({ error: "ALREADY_INVITED" }, { status: 409 });
 
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL;
-  if (!appUrl) return NextResponse.json({ error: "SERVER_ERROR" }, { status: 500 });
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin;
   const { data, error } = await admin.auth.admin.inviteUserByEmail(staff.email, {
     redirectTo: new URL("/staff-portal", appUrl).toString(),
   });
