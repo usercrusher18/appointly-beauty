@@ -35,6 +35,7 @@ test("all SQL migrations exist and preserve additive structure", () => {
     "0025_fix_public_booking_policy_checks.sql",
     "0026_scope_owner_rls_policies_to_authenticated.sql",
     "0027_move_public_booking_predicate_out_of_exposed_schema.sql",
+    "0028_remove_temporary_public_booking_anon_access.sql",
   ]);
 });
 
@@ -341,4 +342,18 @@ test("0027 keeps the public RLS helper outside the exposed public API schema", (
   assert.match(sql, /SECURITY DEFINER/);
   assert.match(sql, /DROP FUNCTION public\.is_active_public_business/);
   assert.match(sql, /extensions\.is_active_public_business\(business_id\)/);
+});
+
+
+test("0028 removes the temporary anon booking compatibility bridge after the new server-side page is live", () => {
+  const sql = fs.readFileSync(path.join(migrationsDir, "0028_remove_temporary_public_booking_anon_access.sql"), "utf8");
+  assert.match(sql, /ONLY after the server-side public booking page is deployed/i);
+  assert.match(sql, /DROP POLICY IF EXISTS businesses_public_read_active/);
+  assert.match(sql, /DROP POLICY IF EXISTS services_public_read_active/);
+  assert.match(sql, /DROP POLICY IF EXISTS staff_public_read/);
+  assert.match(sql, /DROP POLICY IF EXISTS staff_services_public_read/);
+  assert.match(sql, /REVOKE SELECT \([\s\S]*?\) ON public\.businesses FROM anon/);
+  assert.match(sql, /REVOKE SELECT \([\s\S]*?\) ON public\.services FROM anon/);
+  assert.match(sql, /REVOKE ALL PRIVILEGES ON public\.public_staff_profiles FROM PUBLIC, anon/);
+  assert.match(sql, /DROP FUNCTION IF EXISTS extensions\.is_active_public_business\(UUID\)/);
 });
