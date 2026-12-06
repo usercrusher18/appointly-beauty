@@ -8,6 +8,7 @@ import {
   Calendar,
   Check,
   Copy,
+  CreditCard,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -98,6 +99,7 @@ export function DashboardShell({
     { href: "/dashboard/customers", label: t.dashboard.customers, icon: Users },
     { href: "/dashboard/messages", label: t.dashboard.messages, icon: Users },
     { href: "/dashboard/appearance", label: lang === "az" ? "Görünüş və rezervasiya" : "Appearance & booking", icon: Palette },
+    { href: "/dashboard/billing", label: lang === "az" ? "Abunəlik və ödənişlər" : "Billing & subscription", icon: CreditCard },
     { href: "/dashboard/settings", label: t.dashboard.settings, icon: Settings },
   ];
 
