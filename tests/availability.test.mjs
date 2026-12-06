@@ -4,11 +4,18 @@ import {
   computeSingleCalendarSlots,
   computeServiceAvailability,
   localDateTimeToUtcMs,
+  getLocalDateString,
 } from "../src/lib/booking/availability.mjs";
 
 const DATE = "2026-12-10"; // Thursday
 const TZ = "Asia/Baku";
 const NOW_BEFORE_DAY = new Date("2026-12-09T12:00:00Z");
+
+test("formats the current date in the business timezone instead of UTC", () => {
+  const instant = new Date("2026-12-06T20:30:00.000Z");
+  assert.equal(getLocalDateString(instant, "Asia/Baku"), "2026-12-07");
+  assert.equal(getLocalDateString(instant, "UTC"), "2026-12-06");
+});
 
 const baseHours = {
   is_open: true,
@@ -167,4 +174,59 @@ test("concurrent booking guard prevents double booking for the same staff member
   const conflicts = [r1, r2].filter((r) => !r.ok && r.error === "CONFLICT").length;
   assert.equal(successes, 1);
   assert.equal(conflicts, 1);
+});
+
+
+test("supports exact minute-level booking times such as 14:22", () => {
+  const slots = computeSingleCalendarSlots({
+    dateStr: DATE,
+    durationMinutes: 30,
+    slotIntervalMinutes: 1,
+    leadTimeMinutes: 60,
+    timeZone: TZ,
+    now: NOW_BEFORE_DAY,
+    workingHours: { ...baseHours, break_start: null, break_end: null },
+    appointments: [],
+  });
+  const exactSlot = slots.find((slot) => slot.time === "14:22");
+  assert.ok(exactSlot, "14:22 should be available when the calendar is free");
+  assert.equal(new Date(exactSlot.endAtIso).getTime() - new Date(exactSlot.startAtIso).getTime(), 30 * 60_000);
+});
+
+test("converts manual salon-local appointment time using the salon timezone", () => {
+  const timestamp = localDateTimeToUtcMs("2026-12-07", 14 * 60 + 22, "Asia/Baku");
+  assert.equal(new Date(timestamp).toISOString(), "2026-12-07T10:22:00.000Z");
+});
+
+
+test("rejects nonexistent and ambiguous local wall times around DST transitions", () => {
+  assert.throws(
+    () => localDateTimeToUtcMs("2026-03-08", 2 * 60 + 30, "America/New_York"),
+    /Nonexistent local time/
+  );
+  assert.throws(
+    () => localDateTimeToUtcMs("2026-11-01", 1 * 60 + 30, "America/New_York"),
+    /Ambiguous local time/
+  );
+  assert.equal(
+    new Date(localDateTimeToUtcMs("2026-03-08", 3 * 60 + 30, "America/New_York")).toISOString(),
+    "2026-03-08T07:30:00.000Z"
+  );
+});
+
+test("availability skips DST-gap and repeated-hour start/end slots", () => {
+  const hours = { is_open: true, open_time: "01:00", close_time: "04:00", break_start: null, break_end: null };
+  const spring = computeSingleCalendarSlots({
+    dateStr: "2026-03-08", durationMinutes: 30, slotIntervalMinutes: 30,
+    leadTimeMinutes: 0, timeZone: "America/New_York",
+    now: new Date("2026-03-07T12:00:00Z"), workingHours: hours, appointments: [],
+  }).map((slot) => slot.time);
+  assert.deepEqual(spring, ["01:00", "03:00", "03:30"]);
+
+  const fall = computeSingleCalendarSlots({
+    dateStr: "2026-11-01", durationMinutes: 30, slotIntervalMinutes: 30,
+    leadTimeMinutes: 0, timeZone: "America/New_York",
+    now: new Date("2026-10-31T12:00:00Z"), workingHours: hours, appointments: [],
+  }).map((slot) => slot.time);
+  assert.deepEqual(fall, ["02:00", "02:30", "03:00", "03:30"]);
 });

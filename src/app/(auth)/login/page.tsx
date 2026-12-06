@@ -17,17 +17,34 @@ export default function LoginPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
     setLoading(true);
     setError(null);
-    const supabase = createClient();
-    const { error: authError } = await supabase.auth.signInWithPassword({ email, password });
-    setLoading(false);
-    if (authError) {
-      setError(authError.message);
-      return;
+    try {
+      const supabase = createClient();
+      const { error: authError } = await supabase.auth.signInWithPassword({
+        email: email.trim().toLowerCase(),
+        password,
+      });
+      if (authError) {
+        setError(authError.message);
+        return;
+      }
+
+      const destinationRes = await fetch("/api/auth/destination", { cache: "no-store" });
+      if (!destinationRes.ok) throw new Error("DESTINATION_UNAVAILABLE");
+      const destinationJson = await destinationRes.json();
+      const allowedDestinations = new Set(["/dashboard", "/staff-portal", "/onboarding"]);
+      const destination = allowedDestinations.has(destinationJson.destination)
+        ? destinationJson.destination
+        : "/dashboard";
+      router.replace(destination);
+      router.refresh();
+    } catch {
+      setError(t.common.errorGeneric);
+    } finally {
+      setLoading(false);
     }
-    router.push("/dashboard");
-    router.refresh();
   };
 
   return (

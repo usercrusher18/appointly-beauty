@@ -1,23 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
-import { computeServiceAvailability, getWeekday } from "@/lib/booking/availability";
-import { checkRateLimit } from "@/lib/rate-limit";
-
-function getLocalDateString(date: Date, timeZone: string): string {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(date);
-  const map = Object.fromEntries(parts.map((p) => [p.type, p.value]));
-  return `${map.year}-${map.month}-${map.day}`;
-}
+import { computeServiceAvailability, getLocalDateString, getWeekday } from "@/lib/booking/availability";
+import { checkRateLimit, getTrustedClientIp } from "@/lib/rate-limit";
 
 export async function GET(request: NextRequest) {
-  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-  if (!checkRateLimit(`avail:${ip}`, 60, 60_000)) {
-    return NextResponse.json({ error: "RATE_LIMITED" }, { status: 429 });
+  const ip = getTrustedClientIp(request);
+  if (!ip) return NextResponse.json({ error: "SERVICE_TEMPORARILY_UNAVAILABLE" }, { status: 503, headers: { "Retry-After": "60", "Cache-Control": "no-store" } });
+  const rateLimit = await checkRateLimit(`avail:${ip}`, 60, 60_000);
+  if (rateLimit === "limited") {
+    return NextResponse.json({ error: "RATE_LIMITED" }, { status: 429, headers: { "Retry-After": "60", "Cache-Control": "no-store" } });
+  }
+  if (rateLimit === "unavailable") {
+    return NextResponse.json({ error: "SERVICE_TEMPORARILY_UNAVAILABLE" }, { status: 503, headers: { "Retry-After": "60", "Cache-Control": "no-store" } });
   }
 
   const { searchParams } = new URL(request.url);
@@ -25,22 +19,36 @@ export async function GET(request: NextRequest) {
   const serviceId = searchParams.get("serviceId");
   const staffId = searchParams.get("staffId") || null; // null = "Any available specialist"
   const dateStr = searchParams.get("date"); // "YYYY-MM-DD"
+  const requestedTime = searchParams.get("time"); // optional exact local time, "HH:MM"
+
+  if (requestedTime !== null && !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(requestedTime)) {
+    return NextResponse.json({ error: "VALIDATION" }, { status: 400 });
+  }
 
   if (!slug || !serviceId || !dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
     return NextResponse.json({ error: "VALIDATION" }, { status: 400 });
   }
 
+  const parsedDate = new Date(`${dateStr}T00:00:00.000Z`);
+  if (!Number.isFinite(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== dateStr) {
+    return NextResponse.json({ error: "VALIDATION" }, { status: 400 });
+  }
+
   const admin = createAdminSupabaseClient();
 
-  const { data: business } = await admin
+  const { data: business, error: businessError } = await admin
     .from("businesses")
-    .select("id, timezone, slot_interval_minutes, booking_lead_time_minutes, max_advance_days, is_active")
+    .select("id, timezone, slot_interval_minutes, booking_lead_time_minutes, max_advance_days, is_active, booking_enabled")
     .eq("slug", slug)
     .eq("is_active", true)
     .maybeSingle();
 
+  if (businessError) return NextResponse.json({ error: "SERVER_ERROR" }, { status: 503, headers: { "Cache-Control": "no-store" } });
   if (!business) {
     return NextResponse.json({ error: "BUSINESS_NOT_FOUND" }, { status: 404 });
+  }
+  if (!business.booking_enabled) {
+    return NextResponse.json({ slots: [], error: "BOOKING_PAUSED" }, { status: 403 });
   }
 
   // Enforce max_advance_days and reject past dates in business timezone
@@ -52,7 +60,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ slots: [] });
   }
 
-  const { data: service } = await admin
+  const { data: service, error: serviceError } = await admin
     .from("services")
     .select("id, duration_minutes, is_active")
     .eq("id", serviceId)
@@ -60,6 +68,7 @@ export async function GET(request: NextRequest) {
     .eq("is_active", true)
     .maybeSingle();
 
+  if (serviceError) return NextResponse.json({ error: "SERVER_ERROR" }, { status: 503, headers: { "Cache-Control": "no-store" } });
   if (!service) {
     return NextResponse.json({ error: "SERVICE_NOT_FOUND" }, { status: 404 });
   }
@@ -67,14 +76,16 @@ export async function GET(request: NextRequest) {
   const weekday = getWeekday(dateStr);
 
   // Fetch active staff assigned to this service
-  const { data: assignedStaff } = await admin
+  const { data: assignedStaff, error: assignedStaffError } = await admin
     .from("staff_services")
     .select("staff_id, staff!inner(id, is_active, display_order)")
     .eq("business_id", business.id)
     .eq("service_id", service.id)
     .eq("staff.is_active", true);
 
+  if (assignedStaffError) return NextResponse.json({ error: "SERVER_ERROR" }, { status: 503, headers: { "Cache-Control": "no-store" } });
   const staffIds = (assignedStaff || []).map((row: { staff_id: string }) => row.staff_id);
+  if (staffId && !staffIds.includes(staffId)) return NextResponse.json({ error: "STAFF_NOT_AVAILABLE_FOR_SERVICE" }, { status: 409 });
 
   // Fetch non-PII appointment time ranges around the requested date (+/- 1 day buffer for timezone)
   const dayStart = new Date(`${dateStr}T00:00:00Z`);
@@ -83,7 +94,7 @@ export async function GET(request: NextRequest) {
   dayEnd.setUTCDate(dayEnd.getUTCDate() + 1);
 
   if (staffIds.length > 0) {
-    const [{ data: staffHours }, { data: staffAppointments }] = await Promise.all([
+    const [{ data: staffHours, error: staffHoursError }, { data: staffAppointments, error: staffAppointmentsError }] = await Promise.all([
       admin
         .from("staff_working_hours")
         .select("staff_id, weekday, is_open, open_time, close_time, break_start, break_end")
@@ -100,6 +111,8 @@ export async function GET(request: NextRequest) {
         .lte("start_at", dayEnd.toISOString()),
     ]);
 
+    if (staffHoursError || staffAppointmentsError) return NextResponse.json({ error: "SERVER_ERROR" }, { status: 503, headers: { "Cache-Control": "no-store" } });
+
     const staffSchedules = staffIds.map((id) => ({
       staffId: id,
       workingHours: (staffHours || []).find((h) => h.staff_id === id) || null,
@@ -109,18 +122,20 @@ export async function GET(request: NextRequest) {
     const slots = computeServiceAvailability({
       dateStr,
       durationMinutes: service.duration_minutes,
-      slotIntervalMinutes: business.slot_interval_minutes,
+      slotIntervalMinutes: requestedTime ? 1 : business.slot_interval_minutes,
       leadTimeMinutes: business.booking_lead_time_minutes,
       timeZone: business.timezone,
       selectedStaffId: staffId,
       staffSchedules,
     });
 
-    return NextResponse.json({ slots });
+    return NextResponse.json({
+      slots: requestedTime ? slots.filter((slot) => slot.time === requestedTime) : slots,
+    }, { headers: { "Cache-Control": "no-store" } });
   }
 
   // Legacy single-calendar business (no staff assigned to service)
-  const [{ data: bizHours }, { data: legacyAppointments }] = await Promise.all([
+  const [{ data: bizHours, error: bizHoursError }, { data: legacyAppointments, error: legacyAppointmentsError }] = await Promise.all([
     admin
       .from("business_working_hours")
       .select("weekday, is_open, open_time, close_time, break_start, break_end")
@@ -137,10 +152,12 @@ export async function GET(request: NextRequest) {
       .lte("start_at", dayEnd.toISOString()),
   ]);
 
+  if (bizHoursError || legacyAppointmentsError) return NextResponse.json({ error: "SERVER_ERROR" }, { status: 503, headers: { "Cache-Control": "no-store" } });
+
   const slots = computeServiceAvailability({
     dateStr,
     durationMinutes: service.duration_minutes,
-    slotIntervalMinutes: business.slot_interval_minutes,
+    slotIntervalMinutes: requestedTime ? 1 : business.slot_interval_minutes,
     leadTimeMinutes: business.booking_lead_time_minutes,
     timeZone: business.timezone,
     selectedStaffId: null,
@@ -149,5 +166,7 @@ export async function GET(request: NextRequest) {
     legacyAppointments: legacyAppointments || [],
   });
 
-  return NextResponse.json({ slots });
+  return NextResponse.json({
+    slots: requestedTime ? slots.filter((slot) => slot.time === requestedTime) : slots,
+  }, { headers: { "Cache-Control": "no-store" } });
 }
