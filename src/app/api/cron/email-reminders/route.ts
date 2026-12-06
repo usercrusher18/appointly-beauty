@@ -67,7 +67,7 @@ export async function GET(request: NextRequest) {
       .select("customer_id, business_id")
       .eq("id", reminder.appointment_id)
       .maybeSingle();
-    const { data: customer, error: customerLookupError } = appointment && !appointmentLookupError
+    const { data: liveCustomer, error: customerLookupError } = appointment && !appointmentLookupError
       ? await admin.from("customers").select("email")
           .eq("id", appointment.customer_id)
           .eq("business_id", appointment.business_id)
@@ -86,8 +86,8 @@ export async function GET(request: NextRequest) {
     }
 
     if (
-      !customer?.email
-      || customer.email.trim().toLowerCase() !== reminder.recipient_email.trim().toLowerCase()
+      !liveCustomer?.email
+      || liveCustomer.email.trim().toLowerCase() !== reminder.recipient_email.trim().toLowerCase()
     ) {
       await admin.from("appointment_email_reminders").update({
         status: "cancelled",
