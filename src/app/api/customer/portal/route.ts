@@ -4,7 +4,9 @@ import { getCustomerPortalAccess } from "@/lib/customer-portal";
 import { checkRateLimit } from "@/lib/rate-limit";
 
 function getToken(request: NextRequest) {
-  return request.headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim() || "";
+  return request.headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim()
+    || request.cookies.get("appointly_customer_access")?.value
+    || "";
 }
 
 export async function GET(request: NextRequest) {
