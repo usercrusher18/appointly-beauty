@@ -22,6 +22,7 @@ test("all SQL migrations exist and preserve additive structure", () => {
     "0012_billing_and_email_reminders.sql",
     "0013_revoke_unverified_customer_portal_tokens.sql",
     "0014_protect_existing_customer_identity.sql",
+    "0015_revoke_anon_business_access.sql",
   ]);
 });
 
@@ -179,4 +180,10 @@ test("0014 prevents public booking from changing an existing customer's name", (
   assert.match(sql, /pg_get_functiondef/);
   assert.match(sql, /full_name = public\.customers\.full_name/);
   assert.match(sql, /CUSTOMER_IDENTITY_PROTECTION_PATCH_FAILED/);
+});
+
+
+test("0015 revokes direct anonymous access to the businesses table", () => {
+  const sql = fs.readFileSync(path.join(migrationsDir, "0015_revoke_anon_business_access.sql"), "utf8");
+  assert.match(sql, /REVOKE ALL PRIVILEGES ON TABLE public\.businesses FROM anon/);
 });
