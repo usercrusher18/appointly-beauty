@@ -102,6 +102,7 @@ export const az = {
     forgotSubtitle: "E-poçt ünvanınızı daxil edin, sizə sıfırlama linki göndərək",
     onboardingTitle: "Salonunuzun məlumatlarını tamamlayın",
     onboardingSubtitle: "İctimai randevu səhifəniz üçün əsas məlumatlar",
+    slugTaken: "Bu rezervasiya linki artıq istifadə olunur. Başqa ad seçin.",
     email: "E-poçt",
     password: "Şifrə",
     fullName: "Ad və Soyad",
