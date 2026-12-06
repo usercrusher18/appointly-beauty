@@ -20,6 +20,7 @@ test("all SQL migrations exist and preserve additive structure", () => {
     "0010_restrict_public_booking_rpc.sql",
     "0011_owner_notifications.sql",
     "0012_billing_and_email_reminders.sql",
+    "0013_revoke_unverified_customer_portal_tokens.sql",
   ]);
 });
 
