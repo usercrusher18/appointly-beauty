@@ -80,6 +80,9 @@ export const manualAppointmentSchema = z.object({
   customer_name: z.string().trim().min(2).max(120),
   customer_phone: z.string().trim().min(6).max(32),
   customer_email: z.string().trim().email().nullable().optional().or(z.literal("")),
-  start_at: z.string().datetime(),
+  start_at: z.string().datetime().refine((value) => {
+    const instant = new Date(value);
+    return instant.getUTCSeconds() === 0 && instant.getUTCMilliseconds() === 0;
+  }, { message: "Appointment time must be minute-precision" }),
   notes: z.string().trim().max(500).nullable().optional(),
 });
