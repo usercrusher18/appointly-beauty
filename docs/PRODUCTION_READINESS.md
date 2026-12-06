@@ -4,7 +4,7 @@
 
 **Database hardening migrations 0012–0027 are applied to the connected Production Supabase project and verified. The application branch is not yet deployed. Do not run `supabase db push` until migration history is standardized.**
 
-The Production Vercel deployment is still on the previous `main` commit `b6b77442e52d5635e257403426984b15844f2a49`. A small compatibility hotfix is committed on `main` at `a63cc18b37d06b6d4f45159438715b40a4570093`, but it has not been deployed. The Vercel deployment API rejected a new deployment because the team exceeded its 100-deployments-per-day quota; the response requires waiting 24 hours or resolving the plan limit. No Vercel CLI is installed in the available runtime, so the CLI fallback is unavailable.
+The Production Vercel deployment is still on the previous `main` commit `b6b77442e52d5635e257403426984b15844f2a49`. A small compatibility hotfix is committed on `main` at `a63cc18b37d06b6d4f45159438715b40a4570093`, but it has not been deployed. A read-only smoke test of the existing public booking page returned HTTP 200, and the availability endpoint returned HTTP 200 with slots for 7 December 2026. No real booking was created during testing. The Vercel deployment API rejected a new deployment because the team exceeded its 100-deployments-per-day quota; the response requires waiting 24 hours or resolving the plan limit. No Vercel CLI is installed in the available runtime, so the CLI fallback is unavailable.
 
 ## Verified Production database changes
 
@@ -39,7 +39,7 @@ The remote migration history contains 21 records after these applications. The o
 
 ## Temporary compatibility cleanup
 
-The deployed old booking page still reads public booking data directly, so migration 0024 temporarily allows only the exact public columns it needs. The new branch reads public booking data through a server-only service-role client. **After the new application deployment is READY and the public booking smoke test passes, add and apply a follow-up migration to revoke the 0024 column grants and drop its temporary public-read policies. Do not apply that cleanup before the new page is live.**
+The deployed old booking page still reads public booking data directly, so migration 0024 temporarily allows only the exact public columns it needs. The new branch reads public booking data through a server-only service-role client and passes only service IDs/names to the browser. The current old deployed page still serializes service duration and price in its HTML/RSC payload even though the intended new UI does not display them. **After the new application deployment is READY and the public booking smoke test passes, add and apply a follow-up migration to revoke the 0024 column grants and drop its temporary public-read policies. Do not apply that cleanup before the new page is live.**
 
 ## Remaining launch prerequisites
 
