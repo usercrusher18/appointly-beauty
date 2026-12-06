@@ -59,6 +59,44 @@ export async function GET(request: NextRequest) {
 
     if (claimError || !claimed) continue;
 
+    // Re-check the live customer address immediately before sending. Reminder
+    // rows are snapshots and may become stale if the customer removes/changes
+    // their email after the queue item was created.
+    const { data: appointment, error: appointmentLookupError } = await admin
+      .from("appointments")
+      .select("customer_id, business_id")
+      .eq("id", reminder.appointment_id)
+      .maybeSingle();
+    const { data: customer, error: customerLookupError } = appointment && !appointmentLookupError
+      ? await admin.from("customers").select("email")
+          .eq("id", appointment.customer_id)
+          .eq("business_id", appointment.business_id)
+          .maybeSingle()
+      : { data: null, error: appointmentLookupError };
+
+    if (appointmentLookupError || customerLookupError) {
+      await admin.from("appointment_email_reminders").update({
+        status: "queued",
+        attempt_count: reminder.attempt_count,
+        next_attempt_at: new Date(Date.now() + 5 * 60_000).toISOString(),
+        last_error: "CUSTOMER_EMAIL_LOOKUP_FAILED",
+        updated_at: new Date().toISOString(),
+      }).eq("id", reminder.id).eq("status", "sending");
+      continue;
+    }
+
+    if (
+      !customer?.email
+      || customer.email.trim().toLowerCase() !== reminder.recipient_email.trim().toLowerCase()
+    ) {
+      await admin.from("appointment_email_reminders").update({
+        status: "cancelled",
+        last_error: "CUSTOMER_EMAIL_CHANGED",
+        updated_at: new Date().toISOString(),
+      }).eq("id", reminder.id).eq("status", "sending");
+      continue;
+    }
+
     const date = new Intl.DateTimeFormat("az-AZ", {
       dateStyle: "full", timeStyle: "short", timeZone: reminder.timezone,
     }).format(new Date(reminder.appointment_start_at));
