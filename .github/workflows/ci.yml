@@ -2,7 +2,7 @@ name: Appointly CI
 
 on:
   push:
-    branches: ["main", "feat/exact-minute-booking"]
+    branches: ["main", "feat/exact-minute-booking", "audit/production-readiness-20261206"]
   pull_request:
     branches: ["main"]
 
@@ -25,3 +25,5 @@ jobs:
         run: npm run typecheck
       - name: Production build
         run: npm run build
+      - name: Dependency audit
+        run: npm audit --audit-level=moderate
