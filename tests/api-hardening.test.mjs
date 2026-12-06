@@ -217,7 +217,7 @@ test("public booking verifies the submitted instant round-trips to a unique salo
 test("email reminder worker revalidates the live customer email before sending", () => {
   const worker = fs.readFileSync("src/app/api/cron/email-reminders/route.ts", "utf8");
   assert.ok(worker.includes('.from("customers").select("email")'));
-  assert.ok(worker.includes('customer.email.trim().toLowerCase() !== reminder.recipient_email.trim().toLowerCase()'));
+  assert.ok(worker.includes('liveCustomer.email.trim().toLowerCase() !== reminder.recipient_email.trim().toLowerCase()'));
   assert.ok(worker.includes('last_error: "CUSTOMER_EMAIL_CHANGED"'));
 });
 
