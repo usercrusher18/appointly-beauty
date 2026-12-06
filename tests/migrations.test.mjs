@@ -25,6 +25,7 @@ test("all SQL migrations exist and preserve additive structure", () => {
     "0015_revoke_anon_business_access.sql",
     "0016_enforce_minute_precision.sql",
     "0017_harden_email_reminder_lifecycle.sql",
+    "0018_distributed_api_rate_limits.sql",
   ]);
 });
 
@@ -203,4 +204,13 @@ test("0017 cancels reminders when customer email is removed and resets exhausted
   assert.match(sql, /status = 'cancelled'/);
   assert.match(sql, /attempt_count = 0/);
   assert.match(sql, /CUSTOMER_EMAIL_REMINDER_PATCH_FAILED/);
+});
+
+
+test("0018 stores shared atomic rate-limit counters and restricts the RPC to service_role", () => {
+  const sql = fs.readFileSync(path.join(migrationsDir, "0018_distributed_api_rate_limits.sql"), "utf8");
+  assert.match(sql, /CREATE TABLE IF NOT EXISTS public\.api_rate_limit_buckets/);
+  assert.match(sql, /ON CONFLICT \(key_hash\) DO UPDATE/);
+  assert.match(sql, /REVOKE ALL ON FUNCTION public\.consume_api_rate_limit/);
+  assert.match(sql, /TO service_role/);
 });
