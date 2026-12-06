@@ -232,3 +232,18 @@ test("billing usage uses a salon-local month range and only current active subsc
   assert.ok(page.includes("subscription.current_period_end"));
   assert.ok(page.includes("const effectivePlanId = subscriptionIsCurrent ? subscription!.plan_id : \"free\""));
 });
+
+
+test("message inboxes return the latest bounded history and only mark returned messages as read", () => {
+  const owner = fs.readFileSync("src/app/api/dashboard/messages/route.ts", "utf8");
+  const staff = fs.readFileSync("src/app/api/staff-portal/messages/route.ts", "utf8");
+  const customer = fs.readFileSync("src/app/api/customer/portal/route.ts", "utf8");
+  for (const route of [owner, staff, customer]) {
+    assert.match(route, /\.order\("created_at", \{ ascending: false \}\)/);
+    assert.match(route, /messages = \(data \|\| \[\]\)\.reverse\(\)/);
+  }
+  assert.ok(owner.includes('.in("id", messages.map((message) => message.id))'));
+  assert.ok(staff.includes('.in("id", messages.map((message) => message.id))'));
+  assert.ok(customer.includes('.in("id", (data || []).map((message) => message.id))'));
+  assert.ok(customer.includes('ignoreDuplicates: true'));
+});
