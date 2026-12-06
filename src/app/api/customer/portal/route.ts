@@ -81,16 +81,24 @@ export async function POST(request: NextRequest) {
     .in("status", ["pending", "confirmed", "completed"])
     .order("start_at", { ascending: false }).limit(1).maybeSingle();
 
-  const { data: conversation, error: conversationError } = await admin
+  const { error: conversationError } = await admin
     .from("customer_conversations")
     .upsert({
       business_id: access.business_id,
       customer_id: access.customer_id,
       assigned_staff_id: latestAppointment?.staff_id ?? null,
       last_message_at: new Date().toISOString(),
-    }, { onConflict: "business_id,customer_id", ignoreDuplicates: true })
-    .select("id").single();
-  if (conversationError || !conversation) {
+    }, { onConflict: "business_id,customer_id", ignoreDuplicates: true });
+  if (conversationError) {
+    return NextResponse.json({ error: "SERVER_ERROR" }, { status: 500 });
+  }
+  const { data: conversation, error: conversationLookupError } = await admin
+    .from("customer_conversations")
+    .select("id")
+    .eq("business_id", access.business_id)
+    .eq("customer_id", access.customer_id)
+    .maybeSingle();
+  if (conversationLookupError || !conversation) {
     return NextResponse.json({ error: "SERVER_ERROR" }, { status: 500 });
   }
 
