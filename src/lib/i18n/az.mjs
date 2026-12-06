@@ -125,6 +125,7 @@ export const az = {
     staff: "Ustalar",
     services: "Xidmətlər",
     customers: "Müştərilər",
+    messages: "Mesajlar",
     settings: "Tənzimləmələr",
     logout: "Çıxış",
     publicPage: "Randevu səhifəsi",
