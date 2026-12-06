@@ -90,31 +90,32 @@ export default function ServicesPage() {
     if (saving) return;
     setSaving(true);
     setError(null);
-    const payload = {
-      ...(editingId ? { id: editingId } : {}),
-      name,
-      description: description || null,
-      duration_minutes: Number(duration),
-      price_minor: parseToMinorCurrency(priceAzn),
-      staff_ids: selectedStaffIds,
-    };
+    try {
+      const payload = {
+        ...(editingId ? { id: editingId } : {}),
+        name,
+        description: description || null,
+        duration_minutes: Number(duration),
+        price_minor: parseToMinorCurrency(priceAzn),
+        staff_ids: selectedStaffIds,
+      };
 
-    const res = await fetch("/api/dashboard/services", {
-      method: editingId ? "PATCH" : "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
+      const res = await fetch("/api/dashboard/services", {
+        method: editingId ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) throw new Error("SERVICE_SAVE_FAILED");
 
-    const result = await res.json().catch(() => ({}));
-    setSaving(false);
-    if (!res.ok) {
-      setError(result.error === "INVALID_STAFF_IDS" ? t.common.errorGeneric : t.common.errorGeneric);
-      return;
+      setShowModal(false);
+      setFeedback(t.services.saveSuccess);
+      setTimeout(() => setFeedback(null), 3000);
+      await loadData();
+    } catch {
+      setError(t.common.errorGeneric);
+    } finally {
+      setSaving(false);
     }
-    setShowModal(false);
-    setFeedback(t.services.saveSuccess);
-    setTimeout(() => setFeedback(null), 3000);
-    await loadData();
   };
 
   const toggleActive = async (svc: EnrichedService) => {
