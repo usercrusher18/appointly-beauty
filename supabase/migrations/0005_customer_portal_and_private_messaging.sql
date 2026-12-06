@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS public.customer_conversations (
   FOREIGN KEY (customer_id, business_id)
     REFERENCES public.customers(id, business_id) ON DELETE CASCADE,
   FOREIGN KEY (assigned_staff_id, business_id)
-    REFERENCES public.staff(id, business_id) ON DELETE SET NULL
+    REFERENCES public.staff(id, business_id) ON DELETE SET NULL (assigned_staff_id)
 );
 CREATE INDEX IF NOT EXISTS customer_conversations_business_last_message_idx
   ON public.customer_conversations(business_id, last_message_at DESC);
