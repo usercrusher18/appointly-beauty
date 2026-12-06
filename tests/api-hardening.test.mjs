@@ -303,3 +303,15 @@ test("JSON API bodies are bounded before parsing and reject invalid content type
     assert.ok(fs.readFileSync(path, "utf8").includes("readJsonBody(request)"), path);
   }
 });
+
+
+test("password recovery uses a dedicated reset page and updates passwords only through Supabase Auth", () => {
+  const forgot = fs.readFileSync("src/app/(auth)/forgot-password/page.tsx", "utf8");
+  const reset = fs.readFileSync("src/app/(auth)/reset-password/page.tsx", "utf8");
+  const signup = fs.readFileSync("src/app/(auth)/signup/page.tsx", "utf8");
+  assert.ok(forgot.includes("/reset-password"));
+  assert.ok(reset.includes('supabase.auth.updateUser({ password })'));
+  assert.ok(reset.includes('supabase.auth.signOut()'));
+  assert.ok(reset.includes("PASSWORD_RECOVERY"));
+  assert.ok(signup.includes("minLength={10}"));
+});
