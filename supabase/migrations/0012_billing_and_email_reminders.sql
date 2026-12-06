@@ -129,7 +129,21 @@ BEGIN
     v_business_name, NEW.start_at, v_timezone,
     GREATEST(now(), NEW.start_at - make_interval(hours => v_hours)), now()
   )
-  ON CONFLICT (appointment_id, reminder_type) DO NOTHING;
+  ON CONFLICT (appointment_id, reminder_type) DO UPDATE
+  SET recipient_email = EXCLUDED.recipient_email,
+      customer_name = EXCLUDED.customer_name,
+      business_name = EXCLUDED.business_name,
+      appointment_start_at = EXCLUDED.appointment_start_at,
+      timezone = EXCLUDED.timezone,
+      due_at = EXCLUDED.due_at,
+      next_attempt_at = now(),
+      attempt_count = 0,
+      status = 'queued',
+      provider_message_id = NULL,
+      last_error = NULL,
+      sent_at = NULL,
+      updated_at = now()
+  WHERE public.appointment_email_reminders.status IN ('queued', 'failed', 'cancelled', 'sent');
 
   RETURN NEW;
 END;
@@ -179,7 +193,21 @@ BEGIN
       v_business.name, v_appointment.start_at, v_business.timezone,
       GREATEST(now(), v_appointment.start_at - make_interval(hours => v_business.reminder_hours_before)), now()
     )
-    ON CONFLICT (appointment_id, reminder_type) DO NOTHING;
+    ON CONFLICT (appointment_id, reminder_type) DO UPDATE
+    SET recipient_email = EXCLUDED.recipient_email,
+        customer_name = EXCLUDED.customer_name,
+        business_name = EXCLUDED.business_name,
+        appointment_start_at = EXCLUDED.appointment_start_at,
+        timezone = EXCLUDED.timezone,
+        due_at = EXCLUDED.due_at,
+        next_attempt_at = now(),
+        attempt_count = 0,
+        status = 'queued',
+        provider_message_id = NULL,
+        last_error = NULL,
+        sent_at = NULL,
+        updated_at = now()
+    WHERE public.appointment_email_reminders.status IN ('queued', 'failed', 'cancelled');
   END LOOP;
 
   RETURN NEW;
@@ -197,10 +225,9 @@ RETURNS TRIGGER
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog, public
-AS $
+AS $$
 DECLARE
   v_appointment RECORD;
-  v_customer RECORD;
 BEGIN
   IF NOT NEW.email_reminders_enabled THEN
     UPDATE public.appointment_email_reminders
@@ -237,12 +264,12 @@ BEGIN
         next_attempt_at = now(),
         status = 'queued',
         updated_at = now()
-    WHERE public.appointment_email_reminders.status IN ('queued', 'failed');
+    WHERE public.appointment_email_reminders.status IN ('queued', 'failed', 'cancelled');
   END LOOP;
 
   RETURN NEW;
 END;
-$;
+$$;
 
 DROP TRIGGER IF EXISTS trg_sync_business_email_reminders ON public.businesses;
 CREATE TRIGGER trg_sync_business_email_reminders
