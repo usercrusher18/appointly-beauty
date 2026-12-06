@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { publicBookingSchema } from "@/lib/validation";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { getLocalDateString, localDateTimeToUtcMs } from "@/lib/booking/availability";
 
 const KNOWN_BOOKING_ERRORS = new Set([
   "VALIDATION",
@@ -51,6 +52,26 @@ export async function POST(request: NextRequest) {
   }
   if (!businessSettings.booking_enabled) {
     return NextResponse.json({ error: "BOOKING_PAUSED" }, { status: 403 });
+  }
+
+  const startInstant = new Date(parsed.data.start_at);
+  const localDate = getLocalDateString(startInstant, businessSettings.timezone);
+  const localTimeParts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: businessSettings.timezone,
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).formatToParts(startInstant).map((part) => [part.type, part.value])
+  );
+  const localMinutes = Number(localTimeParts.hour) * 60 + Number(localTimeParts.minute);
+  try {
+    const canonicalInstant = localDateTimeToUtcMs(localDate, localMinutes, businessSettings.timezone);
+    if (canonicalInstant !== startInstant.getTime()) {
+      return NextResponse.json({ error: "VALIDATION" }, { status: 400 });
+    }
+  } catch {
+    return NextResponse.json({ error: "VALIDATION" }, { status: 400 });
   }
 
   const { data, error } = await admin.rpc("create_public_booking", {
