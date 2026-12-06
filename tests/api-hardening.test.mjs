@@ -277,3 +277,21 @@ test("public booking validates the service-duration-derived salon-local end time
   assert.match(route, /const endLocalMinutes = localMinutes \+ service\.duration_minutes/);
   assert.match(route, /localDateTimeToUtcMs\(localDate, endLocalMinutes, businessSettings\.timezone\)/);
 });
+
+
+test("message POST endpoints apply per-identity shared rate limits", () => {
+  const owner = fs.readFileSync("src/app/api/dashboard/messages/route.ts", "utf8");
+  const staff = fs.readFileSync("src/app/api/staff-portal/messages/route.ts", "utf8");
+  const customer = fs.readFileSync("src/app/api/customer/portal/route.ts", "utf8");
+  assert.ok(owner.includes("dashboard-message:"));
+  assert.ok(staff.includes("staff-message:"));
+  assert.ok(customer.includes("customer-message:"));
+  for (const route of [owner, staff, customer]) assert.ok(route.includes("await checkRateLimit("));
+});
+
+test("reminder worker does not revive exhausted stale jobs or overwrite cancelled jobs", () => {
+  const worker = fs.readFileSync("src/app/api/cron/email-reminders/route.ts", "utf8");
+  assert.ok(worker.includes("STALE_SEND_LEASE_EXHAUSTED"));
+  assert.match(worker, /\.gte\("attempt_count", 3\)/);
+  assert.match(worker, /\.eq\("id", reminder\.id"\)\.eq\("status", "sending"\)/);
+});
