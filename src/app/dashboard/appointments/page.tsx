@@ -168,7 +168,7 @@ export default function AppointmentsPage() {
     setSaving(false);
     const json = await res.json().catch(() => ({}));
     if (!res.ok) {
-      setError(json.error === "CONFLICT" ? t.appointments.conflictError : t.common.errorGeneric);
+      setError(json.error === "CONFLICT" ? t.appointments.conflictError : json.error === "BOOKING_LIMIT_REACHED" ? t.appointments.bookingLimitReached : t.common.errorGeneric);
       return;
     }
     setShowCreate(false);
