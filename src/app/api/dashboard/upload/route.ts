@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedBusiness } from "@/lib/auth-business";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const MAX_SIZE_BYTES = 2 * 1024 * 1024; // 2MB
@@ -34,7 +35,10 @@ export async function POST(request: NextRequest) {
   if (rateLimit === "unavailable") return NextResponse.json({ error: "SERVICE_TEMPORARILY_UNAVAILABLE" }, { status: 503, headers: { "Retry-After": "60" } });
 
   const declaredLength = request.headers.get("content-length");
-  if (declaredLength !== null) {
+  if (declaredLength === null) {
+    return NextResponse.json({ error: "CONTENT_LENGTH_REQUIRED" }, { status: 411 });
+  }
+  {
     const length = Number(declaredLength);
     if (!Number.isSafeInteger(length) || length < 0) {
       return NextResponse.json({ error: "VALIDATION" }, { status: 400 });
