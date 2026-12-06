@@ -274,6 +274,6 @@ test("staff invitation awaits the shared rate limiter before sending an invite",
 test("public booking validates the service-duration-derived salon-local end time", () => {
   const route = fs.readFileSync("src/app/api/public/book/route.ts", "utf8");
   assert.match(route, /select\("duration_minutes"\)/);
-  assert.match(route, /const endInstant = new Date\(startInstant\.getTime\(\) \+ service\.duration_minutes/);
-  assert.match(route, /localDateTimeToUtcMs\(endLocalDate, endLocalMinutes, businessSettings\.timezone\)/);
+  assert.match(route, /const endLocalMinutes = localMinutes \+ service\.duration_minutes/);
+  assert.match(route, /localDateTimeToUtcMs\(localDate, endLocalMinutes, businessSettings\.timezone\)/);
 });
