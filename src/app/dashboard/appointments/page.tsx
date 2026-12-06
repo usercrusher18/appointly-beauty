@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, Download, Plus, UserX, XCircle } from "lucide-react";
 import { getLocalDateString, localDateTimeToUtcMs } from "@/lib/booking/availability";
 import { csvCell } from "@/lib/csv";
@@ -26,6 +26,7 @@ export default function AppointmentsPage() {
   const [viewMode, setViewMode] = useState<"day" | "week" | "list">("day");
   const [selectedDate, setSelectedDate] = useState(() => getLocalDateString(new Date(), "Asia/Baku"));
   const [businessTimezone, setBusinessTimezone] = useState("Asia/Baku");
+  const timezoneInitialized = useRef(false);
   const [staffFilter, setStaffFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [appointments, setAppointments] = useState<AppointmentRow[]>([]);
@@ -62,6 +63,12 @@ export default function AppointmentsPage() {
     ]);
     const timezone = typeof settingsJson.business?.timezone === "string" ? settingsJson.business.timezone : "Asia/Baku";
     setBusinessTimezone(timezone);
+    if (!timezoneInitialized.current) {
+      const today = getLocalDateString(new Date(), timezone);
+      setSelectedDate(today);
+      setDateTimeLocal(`${today}T10:00`);
+      timezoneInitialized.current = true;
+    }
     setAppointments(apptJson.appointments || []);
     setStaffList(staffJson.staff || []);
     setServices(svcJson.services || []);
@@ -277,7 +284,7 @@ export default function AppointmentsPage() {
       ) : viewMode === "week" ? (
         <div className="grid gap-3 md:grid-cols-7">
           {weekDates.map((d) => {
-            const dayItems = visibleAppointments.filter((a) => a.start_at.slice(0, 10) === d);
+            const dayItems = visibleAppointments.filter((a) => getLocalDateString(new Date(a.start_at), businessTimezone) === d);
             return (
               <div
                 key={d}
