@@ -264,11 +264,11 @@ test("public and customer routes await the shared distributed rate limiter using
     assert.ok(route.includes('request.headers.get("x-real-ip")'));
     assert.ok(route.includes("await checkRateLimit("));
     assert.ok(!route.includes('headers.get("x-forwarded-for")'));
+  }
   const invite = fs.readFileSync("src/app/api/dashboard/staff/invite/route.ts", "utf8");
   assert.ok(invite.includes("await checkRateLimit("));
   assert.ok(invite.includes('rateLimit === "unavailable"'));
   const booking = fs.readFileSync("src/app/api/public/book/route.ts", "utf8");
   assert.ok(booking.includes("booking }, { status: 201"));
   assert.ok(booking.includes("Appointment follow-up lookup failed"));
-  }
 });
