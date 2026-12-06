@@ -29,6 +29,7 @@ test("all SQL migrations exist and preserve additive structure", () => {
     "0019_enforce_plan_entitlements_and_monthly_limits.sql",
     "0020_atomic_business_onboarding.sql",
     "0021_move_btree_gist_to_extensions.sql",
+    "0022_optimize_owner_rls_policies.sql",
   ]);
 });
 
@@ -279,5 +280,6 @@ test("0022 optimizes owner RLS predicates by evaluating auth.uid() once per stat
   const sql = fs.readFileSync(path.join(migrationsDir, "0022_optimize_owner_rls_policies.sql"), "utf8");
   assert.equal((sql.match(/ALTER POLICY/g) || []).length, 14);
   assert.ok(sql.includes("(SELECT auth.uid())"));
-  assert.ok(!/auth\.uid\(\)(?!\s*\))/.test(sql.replaceAll("(SELECT auth.uid())", "")));
+  const executableSql = sql.split("\n").filter((line) => !line.trim().startsWith("--")).join("\n");
+  assert.ok(!executableSql.replaceAll("(SELECT auth.uid())", "").includes("auth.uid()"));
 });
