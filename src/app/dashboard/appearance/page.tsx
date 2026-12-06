@@ -1,8 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Image from "next/image";
 import { ExternalLink, ImagePlus, Palette, Save, UploadCloud } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
+import { isNextImageOptimizableUrl } from "@/lib/images";
 
 type Settings = {
   id: string;
@@ -54,7 +56,7 @@ export default function AppearancePage() {
       setLoading(false);
     }).catch(() => {
       if (!active) return;
-      setError("LOAD_FAILED");
+      setError(az ? "Parametrlər yüklənmədi." : "Settings could not be loaded.");
       setLoading(false);
     });
     return () => { active = false; };
@@ -155,14 +157,14 @@ export default function AppearancePage() {
           <div>
             <label className={label}>{az ? "Salon loqosu" : "Salon logo"}</label>
             <div className="flex min-h-28 items-center gap-4 rounded-xl border border-dashed border-[var(--border-subtle)] p-3">
-              {settings.logo_url ? <img src={settings.logo_url} alt="Salon logo" className="h-20 w-20 rounded-xl object-cover" /> : <div className="flex h-20 w-20 items-center justify-center rounded-xl bg-[var(--bg-muted)]"><ImagePlus className="h-7 w-7 text-[var(--text-secondary)]" /></div>}
+              {settings.logo_url ? <Image src={settings.logo_url} alt="Salon logo" width={80} height={80} unoptimized={!isNextImageOptimizableUrl(settings.logo_url)} className="h-20 w-20 rounded-xl object-cover" /> : <div className="flex h-20 w-20 items-center justify-center rounded-xl bg-[var(--bg-muted)]"><ImagePlus className="h-7 w-7 text-[var(--text-secondary)]" /></div>}
               <label className="cursor-pointer text-sm font-medium text-[var(--accent-primary)]">{uploading === "logo" ? (az ? "Yüklənir..." : "Uploading...") : (az ? "Loqo yüklə" : "Upload logo")}<input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" disabled={!!uploading} onChange={(e) => { void upload(e.target.files?.[0], "logo"); e.currentTarget.value = ""; }} /></label>
             </div>
           </div>
           <div>
             <label className={label}>{az ? "Üst banner" : "Cover image"}</label>
             <div className="space-y-2 rounded-xl border border-dashed border-[var(--border-subtle)] p-3">
-              {settings.cover_image_url ? <img src={settings.cover_image_url} alt="Salon cover" className="h-20 w-full rounded-lg object-cover" /> : <div className="flex h-20 items-center justify-center rounded-lg bg-[var(--bg-muted)]"><ImagePlus className="h-7 w-7 text-[var(--text-secondary)]" /></div>}
+              {settings.cover_image_url ? <Image src={settings.cover_image_url} alt="Salon cover" width={640} height={160} unoptimized={!isNextImageOptimizableUrl(settings.cover_image_url)} className="h-20 w-full rounded-lg object-cover" /> : <div className="flex h-20 items-center justify-center rounded-lg bg-[var(--bg-muted)]"><ImagePlus className="h-7 w-7 text-[var(--text-secondary)]" /></div>}
               <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-[var(--accent-primary)]"><UploadCloud className="h-4 w-4" />{uploading === "cover" ? (az ? "Yüklənir..." : "Uploading...") : (az ? "Banner yüklə" : "Upload cover")}<input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" disabled={!!uploading} onChange={(e) => { void upload(e.target.files?.[0], "cover"); e.currentTarget.value = ""; }} /></label>
             </div>
           </div>
