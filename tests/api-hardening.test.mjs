@@ -370,3 +370,14 @@ test("staff invitations cannot overwrite an existing link or leave unlinked auth
   assert.ok(route.includes("admin.auth.admin.deleteUser(data.user.id)"));
   assert.ok(route.includes("ALREADY_INVITED"));
 });
+
+
+test("Next image optimization is limited to this project's public salon asset bucket", () => {
+  const helper = fs.readFileSync("src/lib/images.ts", "utf8");
+  const config = fs.readFileSync("next.config.ts", "utf8");
+  assert.ok(helper.includes("url.origin === configured.origin"));
+  assert.ok(helper.includes("/storage/v1/object/public/salon-assets/"));
+  assert.ok(config.includes('hostname: supabaseImageHostname'));
+  assert.ok(config.includes('pathname: "/storage/v1/object/public/salon-assets/**"'));
+  assert.ok(!config.includes('hostname: "*.supabase.co"'));
+});
