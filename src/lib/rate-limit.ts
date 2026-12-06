@@ -31,7 +31,9 @@ export async function checkRateLimit(
       console.error("[RATE LIMIT] Shared counter failed:", error.message);
       return "unavailable";
     }
-    return data === true ? "allowed" : "limited";
+    if (data === true) return "allowed";
+    if (data === false) return "limited";
+    return "unavailable";
   } catch (error) {
     console.error("[RATE LIMIT] Shared counter unavailable:", error);
     return "unavailable";
