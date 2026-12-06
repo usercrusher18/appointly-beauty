@@ -277,3 +277,29 @@ test("public and customer routes await the shared distributed rate limiter using
   assert.ok(booking.includes("booking }, { status: 201"));
   assert.ok(booking.includes("Appointment follow-up lookup failed"));
 });
+
+
+test("JSON API bodies are bounded before parsing and reject invalid content types", () => {
+  const helper = fs.readFileSync("src/lib/http.ts", "utf8");
+  assert.match(helper, /maxBytes = 64 \\* 1024/);
+  assert.match(helper, /content-length/);
+  assert.match(helper, /content-type/);
+  assert.match(helper, /request\\.body\\.getReader\\(\\)/);
+  assert.match(helper, /totalBytes > maxBytes/);
+  assert.match(helper, /reader\\.cancel\\(\\)/);
+  assert.match(helper, /JSON\\.parse\\(raw\\)/);
+  for (const path of [
+    "src/app/api/public/book/route.ts",
+    "src/app/api/customer/portal/route.ts",
+    "src/app/api/dashboard/appointments/route.ts",
+    "src/app/api/dashboard/business-settings/route.ts",
+    "src/app/api/dashboard/messages/route.ts",
+    "src/app/api/dashboard/notifications/route.ts",
+    "src/app/api/dashboard/services/route.ts",
+    "src/app/api/dashboard/staff/route.ts",
+    "src/app/api/dashboard/staff/invite/route.ts",
+    "src/app/api/staff-portal/messages/route.ts",
+  ]) {
+    assert.ok(fs.readFileSync(path, "utf8").includes("readJsonBody(request)"), path);
+  }
+});
