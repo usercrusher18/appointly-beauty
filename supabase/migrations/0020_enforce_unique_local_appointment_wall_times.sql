@@ -53,6 +53,9 @@ DECLARE
   v_timezone TEXT;
   v_local_start TIMESTAMP WITHOUT TIME ZONE;
   v_local_end TIMESTAMP WITHOUT TIME ZONE;
+  v_expected_local_end TIMESTAMP WITHOUT TIME ZONE;
+  v_expected_end_at TIMESTAMPTZ;
+  v_duration_minutes INTEGER;
 BEGIN
   SELECT b.timezone
   INTO v_timezone
@@ -63,15 +66,35 @@ BEGIN
     RAISE EXCEPTION 'BUSINESS_TIMEZONE_REQUIRED';
   END IF;
 
+  SELECT s.duration_minutes
+  INTO v_duration_minutes
+  FROM public.services s
+  WHERE s.id = NEW.service_id
+    AND s.business_id = NEW.business_id;
+
+  IF NOT FOUND OR v_duration_minutes IS NULL THEN
+    RAISE EXCEPTION 'APPOINTMENT_SERVICE_REQUIRED';
+  END IF;
+
   v_local_start := NEW.start_at AT TIME ZONE v_timezone;
   v_local_end := NEW.end_at AT TIME ZONE v_timezone;
+  v_expected_local_end := v_local_start + make_interval(mins => v_duration_minutes);
 
   IF public.is_unique_local_wall_time(v_local_start, v_timezone) IS DISTINCT FROM TRUE THEN
     RAISE EXCEPTION 'APPOINTMENT_LOCAL_START_NOT_UNIQUE';
   END IF;
 
+  IF public.is_unique_local_wall_time(v_expected_local_end, v_timezone) IS DISTINCT FROM TRUE THEN
+    RAISE EXCEPTION 'APPOINTMENT_LOCAL_END_NOT_UNIQUE';
+  END IF;
+
   IF public.is_unique_local_wall_time(v_local_end, v_timezone) IS DISTINCT FROM TRUE THEN
     RAISE EXCEPTION 'APPOINTMENT_LOCAL_END_NOT_UNIQUE';
+  END IF;
+
+  v_expected_end_at := v_expected_local_end AT TIME ZONE v_timezone;
+  IF NEW.end_at <> v_expected_end_at THEN
+    RAISE EXCEPTION 'APPOINTMENT_END_DURATION_MISMATCH';
   END IF;
 
   RETURN NEW;
