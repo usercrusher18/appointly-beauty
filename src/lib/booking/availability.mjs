@@ -7,6 +7,24 @@
 const ACTIVE_BLOCKING_STATUSES = new Set(["pending", "confirmed"]);
 
 /**
+ * Return the calendar date in an IANA timezone as YYYY-MM-DD.
+ * This avoids UTC date drift for businesses whose local date differs from UTC.
+ * @param {Date} date
+ * @param {string} timeZone
+ * @returns {string}
+ */
+export function getLocalDateString(date = new Date(), timeZone = "Asia/Baku") {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
+/**
  * Parse "HH:MM" or "HH:MM:SS" into minutes from midnight.
  * @param {string} timeStr
  * @returns {number}
