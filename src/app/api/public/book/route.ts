@@ -40,7 +40,7 @@ export async function POST(request: NextRequest) {
   const admin = createAdminSupabaseClient();
   const { data: businessSettings, error: businessSettingsError } = await admin
     .from("businesses")
-    .select("id, booking_enabled, allow_customer_notes")
+    .select("id, booking_enabled, allow_customer_notes, timezone")
     .eq("slug", parsed.data.business_slug)
     .eq("is_active", true)
     .maybeSingle();
