@@ -16,6 +16,7 @@ const KNOWN_BOOKING_ERRORS = new Set([
   "NO_STAFF_AVAILABLE",
   "LEAD_TIME_VIOLATION",
   "MAX_ADVANCE_DAYS_EXCEEDED",
+  "CROSS_MIDNIGHT_NOT_SUPPORTED",
 ]);
 
 export async function POST(request: NextRequest) {
@@ -91,7 +92,7 @@ export async function POST(request: NextRequest) {
     const knownCode = KNOWN_BOOKING_ERRORS.has(error.message) ? error.message : null;
     if (knownCode) {
       const status =
-        knownCode === "VALIDATION"
+        knownCode === "VALIDATION" || knownCode === "CROSS_MIDNIGHT_NOT_SUPPORTED"
           ? 400
           : knownCode === "BUSINESS_NOT_FOUND" || knownCode === "SERVICE_NOT_FOUND"
           ? 404
