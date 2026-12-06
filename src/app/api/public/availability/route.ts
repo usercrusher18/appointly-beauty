@@ -25,6 +25,11 @@ export async function GET(request: NextRequest) {
   const serviceId = searchParams.get("serviceId");
   const staffId = searchParams.get("staffId") || null; // null = "Any available specialist"
   const dateStr = searchParams.get("date"); // "YYYY-MM-DD"
+  const requestedTime = searchParams.get("time"); // optional exact local time, "HH:MM"
+
+  if (requestedTime !== null && !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(requestedTime)) {
+    return NextResponse.json({ error: "VALIDATION" }, { status: 400 });
+  }
 
   if (!slug || !serviceId || !dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
     return NextResponse.json({ error: "VALIDATION" }, { status: 400 });
@@ -109,14 +114,16 @@ export async function GET(request: NextRequest) {
     const slots = computeServiceAvailability({
       dateStr,
       durationMinutes: service.duration_minutes,
-      slotIntervalMinutes: business.slot_interval_minutes,
+      slotIntervalMinutes: requestedTime ? 1 : business.slot_interval_minutes,
       leadTimeMinutes: business.booking_lead_time_minutes,
       timeZone: business.timezone,
       selectedStaffId: staffId,
       staffSchedules,
     });
 
-    return NextResponse.json({ slots });
+    return NextResponse.json({
+      slots: requestedTime ? slots.filter((slot) => slot.time === requestedTime) : slots,
+    });
   }
 
   // Legacy single-calendar business (no staff assigned to service)
@@ -140,7 +147,7 @@ export async function GET(request: NextRequest) {
   const slots = computeServiceAvailability({
     dateStr,
     durationMinutes: service.duration_minutes,
-    slotIntervalMinutes: business.slot_interval_minutes,
+    slotIntervalMinutes: requestedTime ? 1 : business.slot_interval_minutes,
     leadTimeMinutes: business.booking_lead_time_minutes,
     timeZone: business.timezone,
     selectedStaffId: null,
@@ -149,5 +156,7 @@ export async function GET(request: NextRequest) {
     legacyAppointments: legacyAppointments || [],
   });
 
-  return NextResponse.json({ slots });
+  return NextResponse.json({
+    slots: requestedTime ? slots.filter((slot) => slot.time === requestedTime) : slots,
+  });
 }
