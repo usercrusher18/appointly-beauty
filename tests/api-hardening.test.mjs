@@ -165,3 +165,14 @@ test("public booking never grants an unverified customer portal capability", () 
   assert.ok(!booking.includes("access_token"));
   assert.ok(!booking.includes('.from("customers")'));
 });
+
+
+test("customer portal access requires a separately verified capability", () => {
+  const helper = fs.readFileSync("src/lib/customer-portal.ts", "utf8");
+  const booking = fs.readFileSync("src/app/api/public/book/route.ts", "utf8");
+  const ui = fs.readFileSync("src/components/PublicBookingFlow.tsx", "utf8");
+  assert.ok(helper.includes('.eq("verified_at", true)'));
+  assert.ok(!booking.includes("createCustomerAccessToken"));
+  assert.ok(!booking.includes("customer_portal_tokens"));
+  assert.ok(!ui.includes("/my-appointments?token="));
+});
