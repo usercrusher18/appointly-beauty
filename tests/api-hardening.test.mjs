@@ -196,3 +196,11 @@ test("public booking page uses server-only admin access instead of exposing busi
   assert.ok(!page.includes("createServerSupabaseClient"));
   assert.match(sql, /REVOKE ALL PRIVILEGES ON TABLE public\.businesses FROM anon/);
 });
+
+
+test("public booking requires minute-precision timestamps and validates real clock times", () => {
+  const validation = fs.readFileSync("src/lib/validation.ts", "utf8");
+  assert.match(validation, /minute-precision/);
+  assert.match(validation, /\[01\]\\d\|2\[0-3\]/);
+  assert.match(validation, /\[0-5\]\\d/);
+});
