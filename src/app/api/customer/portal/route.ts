@@ -62,6 +62,9 @@ export async function POST(request: NextRequest) {
   }
   const access = await getCustomerPortalAccess(getToken(request));
   if (!access) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+  if (!(await checkRateLimit(`customer-message:${access.business_id}:${access.customer_id}`, 10, 60_000))) {
+    return NextResponse.json({ error: "RATE_LIMITED" }, { status: 429 });
+  }
 
   let body: unknown;
   try { body = await request.json(); } catch {
