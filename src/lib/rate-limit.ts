@@ -1,3 +1,5 @@
+import "server-only";
+
 /**
  * Shared, atomic rate limiter backed by Supabase. Unlike a process-local Map,
  * the counter is consistent across serverless instances and regions.
