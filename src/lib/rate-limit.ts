@@ -4,9 +4,16 @@ import "server-only";
  * Shared, atomic rate limiter backed by Supabase. Unlike a process-local Map,
  * the counter is consistent across serverless instances and regions.
  */
+import { isIP } from "node:net";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 
 export type RateLimitResult = "allowed" | "limited" | "unavailable";
+
+export function getTrustedClientIp(request: Request): string | null {
+  const candidate = request.headers.get("x-real-ip")?.trim() || "";
+  if (candidate && isIP(candidate)) return candidate;
+  return process.env.NODE_ENV === "production" ? null : "local-development";
+}
 
 export async function checkRateLimit(
   key: string,
