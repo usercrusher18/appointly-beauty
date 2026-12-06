@@ -28,15 +28,21 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "VALIDATION" }, { status: 400 });
   }
 
+  const parsedDate = new Date(`${dateStr}T00:00:00.000Z`);
+  if (!Number.isFinite(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== dateStr) {
+    return NextResponse.json({ error: "VALIDATION" }, { status: 400 });
+  }
+
   const admin = createAdminSupabaseClient();
 
-  const { data: business } = await admin
+  const { data: business, error: businessError } = await admin
     .from("businesses")
     .select("id, timezone, slot_interval_minutes, booking_lead_time_minutes, max_advance_days, is_active, booking_enabled")
     .eq("slug", slug)
     .eq("is_active", true)
     .maybeSingle();
 
+  if (businessError) return NextResponse.json({ error: "SERVER_ERROR" }, { status: 503, headers: { "Cache-Control": "no-store" } });
   if (!business) {
     return NextResponse.json({ error: "BUSINESS_NOT_FOUND" }, { status: 404 });
   }
@@ -53,7 +59,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ slots: [] });
   }
 
-  const { data: service } = await admin
+  const { data: service, error: serviceError } = await admin
     .from("services")
     .select("id, duration_minutes, is_active")
     .eq("id", serviceId)
@@ -61,6 +67,7 @@ export async function GET(request: NextRequest) {
     .eq("is_active", true)
     .maybeSingle();
 
+  if (serviceError) return NextResponse.json({ error: "SERVER_ERROR" }, { status: 503, headers: { "Cache-Control": "no-store" } });
   if (!service) {
     return NextResponse.json({ error: "SERVICE_NOT_FOUND" }, { status: 404 });
   }
@@ -68,14 +75,16 @@ export async function GET(request: NextRequest) {
   const weekday = getWeekday(dateStr);
 
   // Fetch active staff assigned to this service
-  const { data: assignedStaff } = await admin
+  const { data: assignedStaff, error: assignedStaffError } = await admin
     .from("staff_services")
     .select("staff_id, staff!inner(id, is_active, display_order)")
     .eq("business_id", business.id)
     .eq("service_id", service.id)
     .eq("staff.is_active", true);
 
+  if (assignedStaffError) return NextResponse.json({ error: "SERVER_ERROR" }, { status: 503, headers: { "Cache-Control": "no-store" } });
   const staffIds = (assignedStaff || []).map((row: { staff_id: string }) => row.staff_id);
+  if (staffId && !staffIds.includes(staffId)) return NextResponse.json({ error: "STAFF_NOT_AVAILABLE_FOR_SERVICE" }, { status: 409 });
 
   // Fetch non-PII appointment time ranges around the requested date (+/- 1 day buffer for timezone)
   const dayStart = new Date(`${dateStr}T00:00:00Z`);
@@ -84,7 +93,7 @@ export async function GET(request: NextRequest) {
   dayEnd.setUTCDate(dayEnd.getUTCDate() + 1);
 
   if (staffIds.length > 0) {
-    const [{ data: staffHours }, { data: staffAppointments }] = await Promise.all([
+    const [{ data: staffHours, error: staffHoursError }, { data: staffAppointments, error: staffAppointmentsError }] = await Promise.all([
       admin
         .from("staff_working_hours")
         .select("staff_id, weekday, is_open, open_time, close_time, break_start, break_end")
@@ -101,13 +110,17 @@ export async function GET(request: NextRequest) {
         .lte("start_at", dayEnd.toISOString()),
     ]);
 
+    if (staffHoursError || staffAppointmentsError) return NextResponse.json({ error: "SERVER_ERROR" }, { status: 503, headers: { "Cache-Control": "no-store" } });
+
     const staffSchedules = staffIds.map((id) => ({
       staffId: id,
       workingHours: (staffHours || []).find((h) => h.staff_id === id) || null,
       appointments: (staffAppointments || []).filter((a) => a.staff_id === id),
     }));
 
-    const slots = computeServiceAvailability({
+    if (bizHoursError || legacyAppointmentsError) return NextResponse.json({ error: "SERVER_ERROR" }, { status: 503, headers: { "Cache-Control": "no-store" } });
+
+  const slots = computeServiceAvailability({
       dateStr,
       durationMinutes: service.duration_minutes,
       slotIntervalMinutes: requestedTime ? 1 : business.slot_interval_minutes,
@@ -115,7 +128,7 @@ export async function GET(request: NextRequest) {
       timeZone: business.timezone,
       selectedStaffId: staffId,
       staffSchedules,
-    });
+    }, { headers: { "Cache-Control": "no-store" } });
 
     return NextResponse.json({
       slots: requestedTime ? slots.filter((slot) => slot.time === requestedTime) : slots,
@@ -123,7 +136,7 @@ export async function GET(request: NextRequest) {
   }
 
   // Legacy single-calendar business (no staff assigned to service)
-  const [{ data: bizHours }, { data: legacyAppointments }] = await Promise.all([
+  const [{ data: bizHours, error: bizHoursError }, { data: legacyAppointments, error: legacyAppointmentsError }] = await Promise.all([
     admin
       .from("business_working_hours")
       .select("weekday, is_open, open_time, close_time, break_start, break_end")
