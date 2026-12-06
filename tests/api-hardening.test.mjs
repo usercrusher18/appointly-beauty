@@ -177,3 +177,13 @@ test("customer portal access requires a separately verified capability", () => {
   assert.ok(!booking.includes("customer_portal_tokens"));
   assert.ok(!ui.includes("/my-appointments?token="));
 });
+
+
+test("public booking cannot rename an existing customer or reassign an existing conversation", () => {
+  const route = fs.readFileSync("src/app/api/public/book/route.ts", "utf8");
+  const sql = fs.readFileSync("supabase/migrations/0014_protect_existing_customer_identity.sql", "utf8");
+  assert.match(route, /onConflict:\s*"business_id,customer_id",\s*ignoreDuplicates:\s*true/);
+  assert.match(sql, /pg_get_functiondef/);
+  assert.match(sql, /full_name = public\.customers\.full_name/);
+  assert.match(sql, /RAISE EXCEPTION 'CUSTOMER_IDENTITY_PROTECTION_PATCH_FAILED'/);
+});
