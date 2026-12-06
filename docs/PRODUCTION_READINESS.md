@@ -39,11 +39,11 @@ The remote migration history contains 25 records after these applications (9 ori
 
 ## Temporary compatibility cleanup
 
-The deployed old booking page still reads public booking data directly, so migration 0024 temporarily allows only the exact public columns it needs. The new branch reads public booking data through a server-only service-role client and passes only service IDs/names to the browser. The current old deployed page still serializes service duration and price in its HTML/RSC payload even though the intended new UI does not display them. **After the new application deployment is READY and the public booking smoke test passes, add and apply a follow-up migration to revoke the 0024 column grants and drop its temporary public-read policies. Do not apply that cleanup before the new page is live.**
+The deployed old booking page still reads public booking data directly, so migration 0024 temporarily allows only the exact public columns it needs. The new branch reads public booking data through a server-only service-role client and passes only service IDs/names to the browser. The current old deployed page still serializes service duration and price in its HTML/RSC payload even though the intended new UI does not display them. Migration `0028_remove_temporary_public_booking_anon_access.sql` has been added and covered by a regression test, but **it has not been applied**. Apply it only after the new application deployment is READY and the public booking and availability smoke tests pass. It revokes the 0024 column grants, removes the temporary public-read policies, and drops their helper function. Do not apply it before the new page is live.
 
 ## Remaining launch prerequisites
 
-- **Vercel deployment:** blocked by the team's daily deployment quota. Current app code is not live; no Preview smoke test has been completed.
+- **Vercel deployment:** the latest deployment attempt was rejected with HTTP 402 because the team exceeded its deployment quota. Current PR code is not live; no Preview smoke test has been completed. Do not assume the quota has reset until a new deployment is accepted.
 - **Supabase Auth leaked-password protection:** disabled. Supabase's current documentation says this feature requires Pro or higher; the connected Supabase organization is on the Free plan. This cannot be enabled through the available connector, and no plan upgrade was made.
 - **Email reminders:** Vercel currently has no `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, or `CRON_SECRET`. The app correctly refuses to enable reminders until configured.
 - **Payments:** no Payriff credentials or verified webhook deployment are configured. Do not represent paid plans as purchased until provider verification is active.
@@ -55,6 +55,6 @@ The deployed old booking page still reads public booking data directly, so migra
 1. Wait for the Vercel deployment quota to reset or have the team owner resolve the quota.
 2. Deploy a Preview for the final PR head and test public booking, exact-minute availability, retry idempotency, owner dashboard, staff portal, uploads and tenant isolation.
 3. Deploy the merged code to Production and verify the public booking page before removing the compatibility bridge.
-4. Apply a cleanup migration to remove migration 0024's temporary public column grants and read policies.
+4. Apply the already-created migration `0028_remove_temporary_public_booking_anon_access.sql` to remove migration 0024's temporary public column grants and read policies.
 5. Re-run Supabase advisors and confirm no new warnings beyond the Free-plan leaked-password setting.
 6. Configure and test Resend/Cron and Payriff separately before enabling those product features.
