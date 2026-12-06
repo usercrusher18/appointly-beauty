@@ -187,6 +187,20 @@ test("0014 prevents public booking from changing an existing customer's name", (
   assert.match(sql, /CUSTOMER_IDENTITY_PROTECTION_PATCH_FAILED/);
 });
 
+test("0014 replacement pattern matches the current booking RPC's customer upsert expression", () => {
+  const sql = fs.readFileSync(path.join(migrationsDir, "0014_protect_existing_customer_identity.sql"), "utf8");
+  const patternSource = sql.match(/\$\$([\s\S]*?)\$\$/)?.[1];
+  assert.ok(patternSource, "migration must define an explicit replacement pattern");
+  const pattern = new RegExp(patternSource, "i");
+  const currentRpcFragment = "full_name = COALESCE(NULLIF(trim(EXCLUDED.full_name), ''), public.customers.full_name)";
+  assert.match(currentRpcFragment, pattern);
+  assert.equal(
+    currentRpcFragment.replace(pattern, "full_name = public.customers.full_name"),
+    "full_name = public.customers.full_name"
+  );
+});
+
+
 
 test("0015 revokes direct anonymous access to the businesses table", () => {
   const sql = fs.readFileSync(path.join(migrationsDir, "0015_revoke_anon_business_access.sql"), "utf8");
