@@ -31,13 +31,22 @@ export async function middleware(request: NextRequest) {
     }
   );
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  let user: Awaited<ReturnType<typeof supabase.auth.getUser>>["data"]["user"] = null;
+  try {
+    const result = await supabase.auth.getUser();
+    user = result.data.user;
+  } catch {
+    return NextResponse.json(
+      { error: "AUTH_SERVICE_UNAVAILABLE" },
+      { status: 503, headers: { "Retry-After": "30", "Cache-Control": "no-store" } }
+    );
+  }
 
   const pathname = request.nextUrl.pathname;
   const isProtected =
-    pathname.startsWith("/dashboard") || pathname.startsWith("/onboarding");
+    pathname.startsWith("/dashboard")
+    || pathname.startsWith("/onboarding")
+    || pathname.startsWith("/staff-portal");
 
   if (isProtected && !user) {
     const loginUrl = new URL("/login", request.url);
@@ -49,5 +58,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/dashboard/:path*", "/onboarding/:path*"],
+  matcher: ["/dashboard/:path*", "/onboarding/:path*", "/staff-portal/:path*"],
 };
