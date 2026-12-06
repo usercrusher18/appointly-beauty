@@ -7,6 +7,7 @@ import { formatMinorCurrency } from "@/lib/currency";
 import type { Service, Staff, WorkingHours } from "@/types/database";
 
 interface EnrichedStaff extends Staff {
+  auth_user_id?: string | null;
   working_hours: WorkingHours[];
   service_ids: string[];
 }
@@ -38,6 +39,7 @@ export default function StaffManagementPage() {
   const [services, setServices] = useState<Service[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [inviteLoadingId, setInviteLoadingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -186,6 +188,31 @@ export default function StaffManagementPage() {
     setHistoryItems(json.appointments || []);
   };
 
+  const inviteStaff = async (member: EnrichedStaff) => {
+    if (!member.email || member.auth_user_id) return;
+    setInviteLoadingId(member.id);
+    setError(null);
+    try {
+      const res = await fetch("/api/dashboard/staff/invite", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ staff_id: member.id }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(json.error === "STAFF_EMAIL_REQUIRED" ? t.staff.inviteEmailRequired : json.error === "ALREADY_INVITED" ? t.staff.accessActive : t.staff.inviteFailed);
+        return;
+      }
+      setFeedback(t.staff.inviteSent);
+      setTimeout(() => setFeedback(null), 3500);
+      await loadData();
+    } catch {
+      setError(t.staff.inviteFailed);
+    } finally {
+      setInviteLoadingId(null);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -278,6 +305,14 @@ export default function StaffManagementPage() {
                   className="rounded-xl border border-[var(--border-subtle)] px-3 py-1.5 text-xs font-medium hover:bg-[var(--bg-muted)]"
                 >
                   {t.common.edit}
+                </button>
+                <button
+                  type="button"
+                  disabled={!member.email || Boolean(member.auth_user_id) || inviteLoadingId === member.id}
+                  onClick={() => inviteStaff(member)}
+                  className="rounded-xl border border-[var(--border-subtle)] px-3 py-1.5 text-xs font-medium hover:bg-[var(--bg-muted)] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {inviteLoadingId === member.id ? t.common.loading : member.auth_user_id ? t.staff.accessActive : member.email ? t.staff.inviteAccess : t.staff.inviteEmailRequired}
                 </button>
                 <button
                   type="button"
