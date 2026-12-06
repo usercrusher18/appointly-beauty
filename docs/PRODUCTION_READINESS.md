@@ -45,7 +45,7 @@ The deployed old booking page still reads public booking data directly, so migra
 
 - **Vercel deployment:** the latest deployment attempt was rejected with HTTP 402 because the team exceeded its deployment quota. Current PR code is not live; no Preview smoke test has been completed. Do not assume the quota has reset until a new deployment is accepted.
 - **Supabase Auth leaked-password protection:** disabled. Supabase's current documentation says this feature requires Pro or higher; the connected Supabase organization is on the Free plan. This cannot be enabled through the available connector, and no plan upgrade was made.
-- **Email reminders:** Vercel currently has no `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, or `CRON_SECRET`. The app correctly refuses to enable reminders until configured.
+- **Email reminders:** Vercel currently has no `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, or `CRON_SECRET`, and no scheduled worker is configured. The app requires all three secrets plus `EMAIL_REMINDERS_SCHEDULER_ENABLED=true` before an owner can enable reminders.
 - **Payments:** no Payriff credentials or verified webhook deployment are configured. Do not represent paid plans as purchased until provider verification is active.
 - **Customer portal/chat:** old unverified tokens have been revoked. Do not re-enable customer portal access until verified phone/email ownership checks are implemented.
 - **Legal/support content:** publish accurate privacy, terms, cancellation/refund and support details for the actual business operator before public launch.
