@@ -361,6 +361,7 @@ test("email reminders cannot be enabled before delivery infrastructure is config
   assert.ok(route.includes("!process.env.CRON_SECRET"));
   assert.ok(route.includes("!process.env.RESEND_API_KEY"));
   assert.ok(route.includes("!process.env.RESEND_FROM_EMAIL"));
+  assert.ok(route.includes("process.env.EMAIL_REMINDERS_SCHEDULER_ENABLED !== \"true\""));
   assert.ok(appearance.includes("Email reminders are not ready yet"));
 });
 
