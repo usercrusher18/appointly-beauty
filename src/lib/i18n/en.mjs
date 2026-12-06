@@ -118,6 +118,15 @@ export const en = {
     hasAccount: "Already have an account?",
     forgotLink: "Forgot password?",
     resetSent: "Password reset instructions have been sent to your email.",
+    resetPasswordTitle: "Set a new password",
+    resetPasswordButton: "Update password",
+    newPassword: "New password",
+    confirmPassword: "Confirm new password",
+    passwordMismatch: "The passwords do not match.",
+    passwordMinLength: "Password must be at least 10 characters.",
+    passwordUpdated: "Your password has been updated. You can now sign in.",
+    invalidResetLink: "This reset link is invalid or expired. Request a new link.",
+
     signupSuccess: "Account created! Check your email to confirm or continue.",
   },
   dashboard: {
