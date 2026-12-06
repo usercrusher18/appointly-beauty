@@ -21,7 +21,7 @@ function toSlug(name: string) {
 }
 
 export default function OnboardingPage() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const router = useRouter();
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
@@ -37,69 +37,59 @@ export default function OnboardingPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
     setLoading(true);
     setError(null);
 
-    const supabase = createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    try {
+      const supabase = createClient();
+      const {
+        data: { user },
+        error: userError,
+      } = await supabase.auth.getUser();
 
-    if (!user) {
-      router.push("/login");
-      return;
-    }
+      if (userError || !user) {
+        router.push("/login");
+        return;
+      }
 
-    await supabase.from("profiles").upsert({
-      id: user.id,
-      email: user.email,
-      full_name: user.user_metadata?.full_name || null,
-      preferred_language: "az",
-    });
+      const { error: profileError } = await supabase.from("profiles").upsert({
+        id: user.id,
+        email: user.email,
+        full_name: user.user_metadata?.full_name || null,
+        preferred_language: lang,
+      });
 
-    const { data: business, error: bizError } = await supabase
-      .from("businesses")
-      .insert({
-        owner_id: user.id,
-        name: name.trim(),
-        slug: slug.trim(),
-        phone: phone.trim() || null,
-        category,
-        timezone: "Asia/Baku",
-        currency: "AZN",
-        default_language: "az",
-      })
-      .select("id")
-      .single();
+      if (profileError) throw new Error("PROFILE_SAVE_FAILED");
 
-    if (bizError || !business) {
+      const { data: businessId, error: businessError } = await supabase.rpc(
+        "create_business_onboarding",
+        {
+          p_name: name.trim(),
+          p_slug: slug.trim(),
+          p_phone: phone.trim() || null,
+          p_category: category,
+          p_default_language: lang,
+        }
+      );
+
+      if (businessError?.message.includes("BUSINESS_ALREADY_EXISTS")) {
+        router.replace("/dashboard");
+        router.refresh();
+        return;
+      }
+      if (businessError?.code === "23505") throw new Error("SLUG_TAKEN");
+      if (businessError || !businessId) throw new Error("ONBOARDING_FAILED");
+
+      router.push("/dashboard");
+      router.refresh();
+    } catch (cause) {
+      setError(cause instanceof Error && cause.message === "SLUG_TAKEN"
+        ? t.auth.slugTaken
+        : t.common.errorGeneric);
+    } finally {
       setLoading(false);
-      setError(bizError?.message || t.common.errorGeneric);
-      return;
     }
-
-    // Default business working hours (Mon-Sat 09:00-19:00, Sun closed)
-    const hours = Array.from({ length: 7 }, (_, weekday) => ({
-      business_id: business.id,
-      weekday,
-      is_open: weekday !== 0,
-      open_time: "09:00",
-      close_time: "19:00",
-      break_start: "13:00",
-      break_end: "14:00",
-    }));
-    await supabase.from("business_working_hours").insert(hours);
-
-    // Initialize free plan subscription (never auto-activates paid plan)
-    await supabase.from("business_subscriptions").insert({
-      business_id: business.id,
-      plan_id: "free",
-      status: "active",
-    });
-
-    setLoading(false);
-    router.push("/dashboard");
-    router.refresh();
   };
 
   return (
