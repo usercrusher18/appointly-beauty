@@ -127,7 +127,7 @@ test("customer portal APIs require capability tokens and never trust a phone num
 test("public booking response does not expose service price or internal customer identifiers", () => {
   const src = fs.readFileSync("src/app/api/public/book/route.ts", "utf8");
   const response = src.slice(src.lastIndexOf("return NextResponse.json({"));
-  assert.ok(response.includes("access_token: token"));
+  assert.ok(!response.includes("access_token"));
   assert.ok(response.includes("appointment_id: created.appointment_id"));
   assert.ok(!response.includes("price_minor"));
   assert.ok(!response.includes("customer_id"));
@@ -155,4 +155,13 @@ test("public booking page serializes only customer-safe business, service, and s
   assert.ok(flow.includes("PublicBookingService[]"));
   assert.ok(!flow.includes("duration_minutes"));
   assert.ok(!flow.includes("price_minor"));
+});
+
+
+test("public booking never grants an unverified customer portal capability", () => {
+  const booking = fs.readFileSync("src/app/api/public/book/route.ts", "utf8");
+  assert.ok(!booking.includes("createCustomerAccessToken"));
+  assert.ok(!booking.includes("customer_portal_tokens"));
+  assert.ok(!booking.includes("access_token"));
+  assert.ok(!booking.includes('.from("customers")'));
 });
