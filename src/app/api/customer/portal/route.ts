@@ -10,8 +10,8 @@ function getToken(request: NextRequest) {
 }
 
 export async function GET(request: NextRequest) {
-  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-  if (!checkRateLimit(`portal:${ip}`, 90, 60_000)) {
+  const ip = request.headers.get("x-real-ip")?.trim() || "unknown";
+  if (!(await checkRateLimit(`portal:${ip}`, 90, 60_000))) {
     return NextResponse.json({ error: "RATE_LIMITED" }, { status: 429 });
   }
   const access = await getCustomerPortalAccess(getToken(request));
@@ -57,7 +57,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-  if (!checkRateLimit(`portal-message:${ip}`, 20, 60_000)) {
+  if (!(await checkRateLimit(`portal-message:${ip}`, 20, 60_000))) {
     return NextResponse.json({ error: "RATE_LIMITED" }, { status: 429 });
   }
   const access = await getCustomerPortalAccess(getToken(request));
