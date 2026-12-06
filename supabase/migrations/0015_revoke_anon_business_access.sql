@@ -18,7 +18,18 @@ REVOKE ALL PRIVILEGES ON TABLE public.services FROM anon;
 REVOKE ALL PRIVILEGES ON TABLE public.business_working_hours FROM anon;
 REVOKE ALL PRIVILEGES ON TABLE public.staff_working_hours FROM anon;
 REVOKE ALL PRIVILEGES ON TABLE public.staff_services FROM anon;
+REVOKE ALL PRIVILEGES ON TABLE public.appointments FROM anon;
+REVOKE ALL PRIVILEGES ON TABLE public.business_subscriptions FROM anon;
+REVOKE ALL PRIVILEGES ON TABLE public.commission_ledger FROM anon;
+REVOKE ALL PRIVILEGES ON TABLE public.customers FROM anon;
+REVOKE ALL PRIVILEGES ON TABLE public.profiles FROM anon;
+REVOKE ALL PRIVILEGES ON TABLE public.customer_conversations FROM anon;
+REVOKE ALL PRIVILEGES ON TABLE public.customer_messages FROM anon;
+REVOKE ALL PRIVILEGES ON TABLE public.customer_portal_tokens FROM anon;
+REVOKE ALL PRIVILEGES ON TABLE public.notifications FROM anon;
 REVOKE ALL PRIVILEGES ON TABLE public.staff FROM anon;
+REVOKE ALL PRIVILEGES ON TABLE public.subscription_plans FROM anon;
+GRANT SELECT ON TABLE public.subscription_plans TO anon;
 REVOKE SELECT (id, business_id, display_name, bio, avatar_url, display_order, is_active)
   ON TABLE public.staff FROM anon;
 REVOKE ALL PRIVILEGES ON public.public_staff_profiles FROM anon;
