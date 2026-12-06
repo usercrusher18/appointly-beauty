@@ -413,3 +413,14 @@ test("public booking API and form use a stable idempotency key for same-payload 
   assert.ok(flow.includes('idempotencyRef.current.signature !== signature'));
   assert.ok(flow.includes('crypto.randomUUID()'));
 });
+
+
+test("changing the selected specialist clears stale availability while the new schedule loads", () => {
+  const flow = fs.readFileSync("src/components/PublicBookingFlow.tsx", "utf8");
+  const start = flow.indexOf("{eligibleStaff.map");
+  const selection = flow.slice(start, flow.indexOf("</section>", start));
+  assert.ok(selection.includes("if (selectedStaffId === member.id) return"));
+  assert.ok(selection.includes("setSelectedSlot(null)"));
+  assert.ok(selection.includes("setSlots([])"));
+  assert.ok(selection.includes("setLoadingSlots(Boolean(selectedServiceId && selectedDate && selectedTime))"));
+});
