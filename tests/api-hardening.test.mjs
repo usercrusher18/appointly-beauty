@@ -381,3 +381,14 @@ test("Next image optimization is limited to this project's public salon asset bu
   assert.ok(config.includes('pathname: "/storage/v1/object/public/salon-assets/**"'));
   assert.ok(!config.includes('hostname: "*.supabase.co"'));
 });
+
+
+test("salon booking notices and cancellation policies configured by owners are shown to customers", () => {
+  const page = fs.readFileSync("src/app/book/[slug]/page.tsx", "utf8");
+  const flow = fs.readFileSync("src/components/PublicBookingFlow.tsx", "utf8");
+  assert.ok(page.includes("booking_notice: business.booking_notice"));
+  assert.ok(page.includes("cancellation_policy: business.cancellation_policy"));
+  assert.ok(flow.includes("business.booking_notice"));
+  assert.ok(flow.includes("business.cancellation_policy"));
+  assert.ok(flow.includes("Cancellation & late policy"));
+});
