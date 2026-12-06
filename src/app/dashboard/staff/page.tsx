@@ -66,18 +66,24 @@ export default function StaffManagementPage() {
       fetch("/api/dashboard/staff"),
       fetch("/api/dashboard/services"),
     ]);
-    const staffJson = await staffRes.json();
-    const svcJson = await svcRes.json();
+    const [staffJson, svcJson] = await Promise.all([staffRes.json(), svcRes.json()]);
+    if (!staffRes.ok || !svcRes.ok) throw new Error("DATA_LOAD_FAILED");
     return { staffJson, svcJson };
   }, []);
 
   const loadData = useCallback(async () => {
     setLoading(true);
-    const { staffJson, svcJson } = await fetchData();
-    setStaffList(staffJson.staff || []);
-    setServices(svcJson.services || []);
-    setLoading(false);
-  }, [fetchData]);
+    try {
+      const { staffJson, svcJson } = await fetchData();
+      setStaffList(staffJson.staff || []);
+      setServices(svcJson.services || []);
+      setError(null);
+    } catch {
+      setError(t.common.errorGeneric);
+    } finally {
+      setLoading(false);
+    }
+  }, [fetchData, t.common.errorGeneric]);
 
   useEffect(() => {
     let active = true;
@@ -85,10 +91,14 @@ export default function StaffManagementPage() {
       if (!active) return;
       setStaffList(staffJson.staff || []);
       setServices(svcJson.services || []);
-      setLoading(false);
+      setError(null);
+    }).catch(() => {
+      if (active) setError(t.common.errorGeneric);
+    }).finally(() => {
+      if (active) setLoading(false);
     });
     return () => { active = false; };
-  }, [fetchData]);
+  }, [fetchData, t.common.errorGeneric]);
 
   const openCreate = () => {
     setEditingId(null);
@@ -133,74 +143,100 @@ export default function StaffManagementPage() {
   };
 
   const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const input = e.currentTarget;
+    const file = input.files?.[0];
+    input.value = "";
     if (!file) return;
     setError(null);
-    const formData = new FormData();
-    formData.append("file", file);
-    formData.append("folder", "staff-avatars");
-    const res = await fetch("/api/dashboard/upload", { method: "POST", body: formData });
-    const json = await res.json();
-    if (!res.ok) {
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("folder", "staff-avatars");
+      const res = await fetch("/api/dashboard/upload", { method: "POST", body: formData });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || typeof json.url !== "string") {
+        setError(t.staff.invalidAvatar);
+        return;
+      }
+      setAvatarUrl(json.url);
+    } catch {
       setError(t.staff.invalidAvatar);
-      return;
     }
-    setAvatarUrl(json.url);
   };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving) return;
     setSaving(true);
     setError(null);
+    try {
+      const payload = {
+        ...(editingId ? { id: editingId } : {}),
+        full_name: fullName,
+        display_name: displayName || fullName,
+        phone: phone || null,
+        email: email || null,
+        bio: bio || null,
+        avatar_url: avatarUrl || null,
+        working_hours: workingHours.map((wh) => ({
+          ...wh,
+          break_start: wh.is_open && wh.break_start ? wh.break_start : null,
+          break_end: wh.is_open && wh.break_end ? wh.break_end : null,
+        })),
+        service_ids: selectedServiceIds,
+      };
 
-    const payload = {
-      ...(editingId ? { id: editingId } : {}),
-      full_name: fullName,
-      display_name: displayName || fullName,
-      phone: phone || null,
-      email: email || null,
-      bio: bio || null,
-      avatar_url: avatarUrl || null,
-      working_hours: workingHours.map((wh) => ({
-        ...wh,
-        break_start: wh.is_open && wh.break_start ? wh.break_start : null,
-        break_end: wh.is_open && wh.break_end ? wh.break_end : null,
-      })),
-      service_ids: selectedServiceIds,
-    };
-
-    const res = await fetch("/api/dashboard/staff", {
-      method: editingId ? "PATCH" : "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-
-    setSaving(false);
-    const result = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      setError(result.error === "STAFF_LIMIT_REACHED" ? t.staff.staffLimitReached : t.common.errorGeneric);
-      return;
+      const res = await fetch("/api/dashboard/staff", {
+        method: editingId ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const result = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(result.error === "STAFF_LIMIT_REACHED" ? t.staff.staffLimitReached : t.common.errorGeneric);
+        return;
+      }
+      setShowModal(false);
+      setFeedback(t.staff.saveStaffSuccess);
+      setTimeout(() => setFeedback(null), 3000);
+      await loadData();
+    } catch {
+      setError(t.common.errorGeneric);
+    } finally {
+      setSaving(false);
     }
-    setShowModal(false);
-    setFeedback(t.staff.saveStaffSuccess);
-    setTimeout(() => setFeedback(null), 3000);
-    await loadData();
   };
 
   const toggleActive = async (member: EnrichedStaff) => {
-    await fetch("/api/dashboard/staff", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: member.id, is_active: !member.is_active }),
-    });
-    await loadData();
+    setError(null);
+    try {
+      const response = await fetch("/api/dashboard/staff", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: member.id, is_active: !member.is_active }),
+      });
+      if (!response.ok) {
+        setError(t.common.errorGeneric);
+        return;
+      }
+      await loadData();
+    } catch {
+      setError(t.common.errorGeneric);
+    }
   };
 
   const openHistory = async (member: EnrichedStaff) => {
     setHistoryStaff(member);
-    const res = await fetch(`/api/dashboard/appointments?staffId=${member.id}`);
-    const json = await res.json();
-    setHistoryItems(json.appointments || []);
+    setHistoryItems([]);
+    setError(null);
+    try {
+      const res = await fetch(`/api/dashboard/appointments?staffId=${encodeURIComponent(member.id)}`);
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error("HISTORY_LOAD_FAILED");
+      setHistoryItems(json.appointments || []);
+    } catch {
+      setError(t.common.errorGeneric);
+    }
   };
 
   const inviteStaff = async (member: EnrichedStaff) => {
