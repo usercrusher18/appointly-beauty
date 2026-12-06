@@ -220,3 +220,15 @@ test("email reminder worker revalidates the live customer email before sending",
   assert.ok(worker.includes('customer.email.trim().toLowerCase() !== reminder.recipient_email.trim().toLowerCase()'));
   assert.ok(worker.includes('last_error: "CUSTOMER_EMAIL_CHANGED"'));
 });
+
+
+test("billing usage uses a salon-local month range and only current active subscription entitlements", () => {
+  const page = fs.readFileSync("src/app/dashboard/billing/page.tsx", "utf8");
+  assert.ok(page.includes("timeZone: business.timezone"));
+  assert.ok(page.includes(".gte(\"start_at\", monthStart)"));
+  assert.ok(page.includes(".lt(\"start_at\", nextMonthStart)"));
+  assert.ok(page.includes('subscription.status === "active"'));
+  assert.ok(page.includes("subscription.current_period_start"));
+  assert.ok(page.includes("subscription.current_period_end"));
+  assert.ok(page.includes("const effectivePlanId = subscriptionIsCurrent ? subscription!.plan_id : \"free\""));
+});
