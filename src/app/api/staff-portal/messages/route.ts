@@ -1,3 +1,4 @@
+import { readJsonBody } from "@/lib/http";
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { getAuthenticatedStaff } from "@/lib/auth-staff";
@@ -31,7 +32,14 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   const ctx = await getAuthenticatedStaff();
   if (!ctx) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
-  const body = await request.json().catch(() => null) as { conversation_id?: unknown; body?: unknown } | null;
+  const bodyResult = await readJsonBody(request);
+  if (!bodyResult.ok) {
+    return NextResponse.json(
+      { error: bodyResult.status === 413 ? "PAYLOAD_TOO_LARGE" : "VALIDATION" },
+      { status: bodyResult.status, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+  const body = bodyResult.data as { conversation_id?: unknown; body?: unknown };
   const conversationId = typeof body?.conversation_id === "string" ? body.conversation_id : "";
   const message = typeof body?.body === "string" ? body.body.trim() : "";
   if (!/^[0-9a-f-]{36}$/i.test(conversationId) || !message || message.length > 2000) {
