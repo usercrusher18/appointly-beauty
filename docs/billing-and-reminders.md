@@ -27,11 +27,6 @@ Live Payriff checkout/webhook activation is intentionally not enabled yet. The m
 
 ## Database migrations
 
-The production Supabase project has not yet received migrations 0012–0021. They must be reviewed and applied in order after reconciling the existing migration history. In particular:
-- 0015 removes anonymous access to private salon, service and schedule tables.
-- 0018 installs the shared rate limiter required by public booking, messaging and upload endpoints.
-- 0019 enforces monthly appointment and active-staff plan limits at the database boundary.
-- 0020 makes salon onboarding atomic.
-- 0021 moves `btree_gist` out of the exposed `public` schema.
+The connected Production Supabase project has migrations `0012–0027` applied and verified. The remote migration history still contains duplicate legacy `owner_notifications` entries and uses timestamp versions that do not match the repository's four-digit filenames. Do not run `supabase db push` until that history has been reconciled and standardized.
 
-Do not run a blind `db push`: the live migration history contains duplicate `owner_notifications` entries that must be reconciled first.
+Migration `0028_remove_temporary_public_booking_anon_access.sql` is present in the repository but intentionally **not applied**. It removes the temporary anonymous column grants and policies used by the currently deployed older booking page. Apply it only after the new server-side booking page is deployed to Production and its booking/availability smoke tests pass.
