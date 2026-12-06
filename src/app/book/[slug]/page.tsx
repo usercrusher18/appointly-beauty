@@ -18,19 +18,18 @@ export default async function PublicBookingPage({
     .eq("is_active", true)
     .maybeSingle();
 
-  if (businessError || !business) {
-    return (
-      <pre style={{padding:20,whiteSpace:"pre-wrap"}}>
-        {JSON.stringify({slug, businessFound:!!business, error:businessError?.message}, null, 2)}
-      </pre>
-    );
+  if (businessError) {
+    console.error("[PUBLIC BOOKING] Business lookup failed:", businessError.message);
+    throw new Error("Booking page is temporarily unavailable.");
   }
 
-  if (!business) {
-    notFound();
-  }
+  if (!business) notFound();
 
-  const [{ data: services }, { data: staff }, { data: staffServices }] = await Promise.all([
+  const [
+    { data: services, error: servicesError },
+    { data: staff, error: staffError },
+    { data: staffServices, error: staffServicesError },
+  ] = await Promise.all([
     supabase
       .from("services")
       .select("id, business_id, name, description, duration_minutes, price_minor, is_active, display_order")
@@ -48,23 +47,21 @@ export default async function PublicBookingPage({
       .eq("business_id", business.id),
   ]);
 
-  console.log("[PUBLIC BOOKING DATA]", { servicesCount: services?.length, staffCount: staff?.length, staffServicesCount: staffServices?.length });
+  if (servicesError || staffError || staffServicesError) {
+    console.error("[PUBLIC BOOKING] Booking data lookup failed:", {
+      servicesError: servicesError?.message,
+      staffError: staffError?.message,
+      staffServicesError: staffServicesError?.message,
+    });
+    throw new Error("Booking information is temporarily unavailable.");
+  }
 
   return (
-    <>
-      <pre style={{background:"#111",color:"#0f0",padding:12,fontSize:13}}>
-        {JSON.stringify({
-          servicesCount: services?.length ?? 0,
-          staffCount: staff?.length ?? 0,
-          staffServicesCount: staffServices?.length ?? 0
-        }, null, 2)}
-      </pre>
     <PublicBookingFlow
       business={business as Business}
       services={(services || []) as Service[]}
       staff={(staff || []) as PublicStaffProfile[]}
       staffServices={(staffServices || []) as Array<{ staff_id: string; service_id: string }>}
     />
-    </>
   );
 }
