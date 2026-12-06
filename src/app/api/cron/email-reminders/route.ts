@@ -28,8 +28,14 @@ export async function GET(request: NextRequest) {
   const staleSendingBefore = new Date(Date.now() - 10 * 60_000).toISOString();
   // Recover jobs interrupted by a serverless timeout; the provider idempotency key prevents duplicates.
   await admin.from("appointment_email_reminders").update({
+    status: "failed",
+    last_error: "STALE_SEND_LEASE_EXHAUSTED",
+    updated_at: now,
+  }).eq("status", "sending").gte("attempt_count", 3).lt("updated_at", staleSendingBefore);
+
+  await admin.from("appointment_email_reminders").update({
     status: "queued", next_attempt_at: now, updated_at: now,
-  }).eq("status", "sending").lt("updated_at", staleSendingBefore);
+  }).eq("status", "sending").lt("attempt_count", 3).lt("updated_at", staleSendingBefore);
   const { data: due, error } = await admin
     .from("appointment_email_reminders")
     .select("*")
@@ -131,7 +137,7 @@ export async function GET(request: NextRequest) {
         sent_at: new Date().toISOString(),
         last_error: null,
         updated_at: new Date().toISOString(),
-      }).eq("id", reminder.id);
+      }).eq("id", reminder.id).eq("status", "sending");
       sent += 1;
     } catch (sendError) {
       const message = sendError instanceof Error ? sendError.message : "EMAIL_SEND_FAILED";
@@ -141,7 +147,7 @@ export async function GET(request: NextRequest) {
         next_attempt_at: new Date(Date.now() + 5 * 60_000).toISOString(),
         last_error: message.slice(0, 500),
         updated_at: new Date().toISOString(),
-      }).eq("id", reminder.id);
+      }).eq("id", reminder.id).eq("status", "sending");
       failed += 1;
     }
   }
