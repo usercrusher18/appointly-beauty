@@ -168,3 +168,20 @@ test("concurrent booking guard prevents double booking for the same staff member
   assert.equal(successes, 1);
   assert.equal(conflicts, 1);
 });
+
+
+test("supports exact minute-level booking times such as 14:22", () => {
+  const slots = computeSingleCalendarSlots({
+    dateStr: DATE,
+    durationMinutes: 30,
+    slotIntervalMinutes: 1,
+    leadTimeMinutes: 60,
+    timeZone: TZ,
+    now: NOW_BEFORE_DAY,
+    workingHours: { ...baseHours, break_start: null, break_end: null },
+    appointments: [],
+  });
+  const exactSlot = slots.find((slot) => slot.time === "14:22");
+  assert.ok(exactSlot, "14:22 should be available when the calendar is free");
+  assert.equal(new Date(exactSlot.endAtIso).getTime() - new Date(exactSlot.startAtIso).getTime(), 30 * 60_000);
+});
