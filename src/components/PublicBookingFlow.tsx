@@ -12,6 +12,8 @@ export type PublicBookingBusiness = {
   slug: string;
   name: string;
   description: string | null;
+  booking_notice: string | null;
+  cancellation_policy: string | null;
   logo_url: string | null;
   cover_image_url: string | null;
   brand_primary_color: string | null;
@@ -238,6 +240,18 @@ export function PublicBookingFlow({
       <main className="mx-auto mt-8 max-w-3xl space-y-6 px-4 sm:px-6">
         {business.description && (
           <p className="text-sm leading-relaxed text-[var(--text-secondary)]">{business.description}</p>
+        )}
+        {business.booking_notice && (
+          <aside className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+            <h2 className="text-sm font-semibold">{lang === "az" ? "Vacib məlumat" : "Important information"}</h2>
+            <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-[var(--text-secondary)]">{business.booking_notice}</p>
+          </aside>
+        )}
+        {business.cancellation_policy && (
+          <aside className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+            <h2 className="text-sm font-semibold">{lang === "az" ? "Ləğv və gecikmə qaydaları" : "Cancellation & late policy"}</h2>
+            <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-[var(--text-secondary)]">{business.cancellation_policy}</p>
+          </aside>
         )}
 
         {/* Step 1: Select Service */}
