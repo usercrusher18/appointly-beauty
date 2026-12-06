@@ -4,8 +4,8 @@ import { computeServiceAvailability, getLocalDateString, getWeekday } from "@/li
 import { checkRateLimit } from "@/lib/rate-limit";
 
 export async function GET(request: NextRequest) {
-  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-  if (!checkRateLimit(`avail:${ip}`, 60, 60_000)) {
+  const ip = request.headers.get("x-real-ip")?.trim() || "unknown";
+  if (!(await checkRateLimit(`avail:${ip}`, 60, 60_000))) {
     return NextResponse.json({ error: "RATE_LIMITED" }, { status: 429 });
   }
 
