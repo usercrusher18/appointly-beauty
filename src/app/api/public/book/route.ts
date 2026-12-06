@@ -37,6 +37,23 @@ export async function POST(request: NextRequest) {
   }
 
   const admin = createAdminSupabaseClient();
+  const { data: businessSettings, error: businessSettingsError } = await admin
+    .from("businesses")
+    .select("id, booking_enabled, allow_customer_notes")
+    .eq("slug", parsed.data.business_slug)
+    .eq("is_active", true)
+    .maybeSingle();
+
+  if (businessSettingsError) {
+    return NextResponse.json({ error: "SERVER_ERROR" }, { status: 500 });
+  }
+  if (!businessSettings) {
+    return NextResponse.json({ error: "BUSINESS_NOT_FOUND" }, { status: 404 });
+  }
+  if (!businessSettings.booking_enabled) {
+    return NextResponse.json({ error: "BOOKING_PAUSED" }, { status: 403 });
+  }
+
   const { data, error } = await admin.rpc("create_public_booking", {
     p_business_slug: parsed.data.business_slug,
     p_service_id: parsed.data.service_id,
@@ -44,7 +61,7 @@ export async function POST(request: NextRequest) {
     p_start_at: parsed.data.start_at,
     p_customer_name: parsed.data.customer_name,
     p_customer_phone: parsed.data.customer_phone,
-    p_notes: parsed.data.notes ?? null,
+    p_notes: businessSettings.allow_customer_notes ? parsed.data.notes ?? null : null,
   });
 
   if (error) {
