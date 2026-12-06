@@ -122,8 +122,9 @@ test("customer portal APIs require capability tokens and never trust a phone num
 
 test("public booking response does not expose service price or internal customer identifiers", () => {
   const src = fs.readFileSync("src/app/api/public/book/route.ts", "utf8");
-  assert.match(src, /access_token: token/);
-  assert.match(src, /appointment_id: created\\.appointment_id/);
-  assert.doesNotMatch(src, /price_minor: created\\.price_minor/);
-  assert.doesNotMatch(src, /customer_id: appointment\\.customer_id/);
+  const response = src.slice(src.lastIndexOf("return NextResponse.json({"));
+  assert.match(response, /access_token: token/);
+  assert.match(response, /appointment_id: created\\.appointment_id/);
+  assert.doesNotMatch(response, /price_minor/);
+  assert.doesNotMatch(response, /customer_id/);
 });
