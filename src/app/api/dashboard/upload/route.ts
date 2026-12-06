@@ -35,10 +35,10 @@ export async function POST(request: NextRequest) {
   if (rateLimit === "unavailable") return NextResponse.json({ error: "SERVICE_TEMPORARILY_UNAVAILABLE" }, { status: 503, headers: { "Retry-After": "60" } });
 
   const declaredLength = request.headers.get("content-length");
-  if (declaredLength === null) {
-    return NextResponse.json({ error: "CONTENT_LENGTH_REQUIRED" }, { status: 411 });
-  }
-  {
+  // Content-Length is optional for some HTTP/2/streaming clients. When
+  // supplied, reject oversized requests before parsing; file.size is checked
+  // again after multipart parsing and the platform also caps request bodies.
+  if (declaredLength !== null) {
     const length = Number(declaredLength);
     if (!Number.isSafeInteger(length) || length < 0) {
       return NextResponse.json({ error: "VALIDATION" }, { status: 400 });
