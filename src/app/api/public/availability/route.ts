@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
-import { computeServiceAvailability, getLocalDateString, getWeekday } from "@/lib/booking/availability";
+import { computeServiceAvailability, getLocalDateString, getWeekday, isValidDateString } from "@/lib/booking/availability";
 import { checkRateLimit } from "@/lib/rate-limit";
 
 export async function GET(request: NextRequest) {
@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "VALIDATION" }, { status: 400 });
   }
 
-  if (!slug || !serviceId || !dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+  if (!slug || !serviceId || !dateStr || !isValidDateString(dateStr)) {
     return NextResponse.json({ error: "VALIDATION" }, { status: 400 });
   }
 
