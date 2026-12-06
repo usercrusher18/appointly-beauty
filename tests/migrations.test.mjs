@@ -28,6 +28,7 @@ test("all SQL migrations exist and preserve additive structure", () => {
     "0018_distributed_api_rate_limits.sql",
     "0019_enforce_plan_entitlements_and_monthly_limits.sql",
     "0020_atomic_business_onboarding.sql",
+    "0021_move_btree_gist_to_extensions.sql",
   ]);
 });
 
@@ -262,4 +263,12 @@ test("0019 counts every non-cancelled appointment and checks staff activation an
   assert.ok(sql.includes("IF NEW.status = 'cancelled'"));
   assert.ok(sql.includes("UPDATE OF is_active, business_id"));
   assert.ok(sql.includes("OLD.business_id = NEW.business_id"));
+});
+
+
+test("0021 relocates btree_gist from public to extensions without rebuilding constraints", () => {
+  const sql = fs.readFileSync(path.join(migrationsDir, "0021_move_btree_gist_to_extensions.sql"), "utf8");
+  assert.match(sql, /ALTER EXTENSION btree_gist SET SCHEMA extensions/);
+  assert.match(sql, /n\.nspname = 'public'/);
+  assert.match(sql, /CREATE SCHEMA IF NOT EXISTS extensions/);
 });
