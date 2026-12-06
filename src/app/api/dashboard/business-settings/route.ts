@@ -15,6 +15,8 @@ const settingsSchema = z.object({
   cancellation_policy: z.string().trim().max(1000).nullable().optional(),
   booking_enabled: z.boolean().optional(),
   allow_customer_notes: z.boolean().optional(),
+  email_reminders_enabled: z.boolean().optional(),
+  reminder_hours_before: z.number().int().min(1).max(168).optional(),
   slot_interval_minutes: z.number().int().min(5).max(120).optional(),
   booking_lead_time_minutes: z.number().int().min(0).max(10080).optional(),
   max_advance_days: z.number().int().min(1).max(365).optional(),
@@ -22,7 +24,7 @@ const settingsSchema = z.object({
   timezone: z.string().trim().min(1).max(80).optional(),
 });
 
-const PUBLIC_FIELDS = "id, name, description, phone, email, address, logo_url, cover_image_url, brand_primary_color, booking_notice, cancellation_policy, booking_enabled, allow_customer_notes, slot_interval_minutes, booking_lead_time_minutes, max_advance_days, default_language, timezone, slug";
+const PUBLIC_FIELDS = "id, name, description, phone, email, address, logo_url, cover_image_url, brand_primary_color, booking_notice, cancellation_policy, booking_enabled, allow_customer_notes, email_reminders_enabled, reminder_hours_before, slot_interval_minutes, booking_lead_time_minutes, max_advance_days, default_language, timezone, slug";
 
 export async function GET() {
   const ctx = await getAuthenticatedBusiness();
