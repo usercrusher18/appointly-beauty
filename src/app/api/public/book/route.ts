@@ -90,29 +90,15 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "VALIDATION" }, { status: 400 });
   }
 
-  // The service duration is elapsed time. Its derived end instant must also
-  // map to exactly one salon-local minute; fall-back DST can make that wall
-  // time ambiguous even when the requested start is valid.
-  const endInstant = new Date(startInstant.getTime() + service.duration_minutes * 60_000);
-  const endParts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-CA", {
-      timeZone: businessSettings.timezone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23",
-    }).formatToParts(endInstant).map((part) => [part.type, part.value])
-  );
-  const endLocalDate = `${endParts.year}-${endParts.month}-${endParts.day}`;
-  if (endLocalDate !== localDate) {
+  // Service duration is measured on the salon's local wall clock. Reject a
+  // derived end minute that is missing or repeated during a DST transition.
+  const endLocalMinutes = localMinutes + service.duration_minutes;
+  if (endLocalMinutes >= 24 * 60) {
     return NextResponse.json({ error: "CROSS_MIDNIGHT_NOT_SUPPORTED" }, { status: 400 });
   }
-  const endLocalMinutes = Number(endParts.hour) * 60 + Number(endParts.minute);
   try {
-    const canonicalEnd = localDateTimeToUtcMs(endLocalDate, endLocalMinutes, businessSettings.timezone);
-    if (canonicalEnd !== endInstant.getTime()) {
+    const canonicalEnd = localDateTimeToUtcMs(localDate, endLocalMinutes, businessSettings.timezone);
+    if (canonicalEnd - startInstant.getTime() !== service.duration_minutes * 60_000) {
       return NextResponse.json({ error: "VALIDATION" }, { status: 400 });
     }
   } catch {
