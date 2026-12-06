@@ -24,6 +24,7 @@ export const en = {
     minutes: "min",
     noData: "No data found",
     errorGeneric: "Something went wrong. Please try again.",
+    retry: "Try again",
     savedSuccess: "Changes saved successfully.",
     lightMode: "Light mode",
     darkMode: "Dark mode",
