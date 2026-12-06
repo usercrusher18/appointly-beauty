@@ -35,7 +35,7 @@ Post-migration checks confirmed:
 
 ## Migration history caveat
 
-The remote migration history contains 21 records after these applications. The original history still contains two entries named `owner_notifications`. The remote versions are timestamped, while repository migration files use four-digit prefixes. The SQL is now applied and recorded by Supabase, but this naming/history mismatch still needs a controlled standardization before anyone uses the Supabase CLI to push local migrations. Never run `supabase db push` blindly.
+The remote migration history contains 25 records after these applications (9 original records plus 16 newly applied migrations 0012–0027). The original history still contains two entries named `owner_notifications`. The remote versions are timestamped, while repository migration files use four-digit prefixes. The SQL is now applied and recorded by Supabase, but this naming/history mismatch still needs a controlled standardization before anyone uses the Supabase CLI to push local migrations. Never run `supabase db push` blindly.
 
 ## Temporary compatibility cleanup
 
