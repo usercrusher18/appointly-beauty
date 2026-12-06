@@ -26,6 +26,7 @@ test("all SQL migrations exist and preserve additive structure", () => {
     "0016_enforce_minute_precision.sql",
     "0017_harden_email_reminder_lifecycle.sql",
     "0018_distributed_api_rate_limits.sql",
+    "0019_enforce_plan_entitlements_and_monthly_limits.sql",
   ]);
 });
 
@@ -213,4 +214,18 @@ test("0018 stores shared atomic rate-limit counters and restricts the RPC to ser
   assert.match(sql, /ON CONFLICT \(key_hash\) DO UPDATE/);
   assert.match(sql, /REVOKE ALL ON FUNCTION public\.consume_api_rate_limit/);
   assert.match(sql, /TO service_role/);
+});
+
+
+test("0019 aligns monthly appointment quotas with billing usage and enforces staff limits atomically", () => {
+  const sql = fs.readFileSync(path.join(migrationsDir, "0019_enforce_plan_entitlements_and_monthly_limits.sql"), "utf8");
+  assert.match(sql, /current_period_start <= now\(\)/);
+  assert.match(sql, /current_period_end > now\(\)/);
+  assert.match(sql, /a\.start_at >= v_month_start/);
+  assert.match(sql, /a\.start_at < v_next_month_start/);
+  assert.match(sql, /CREATE TRIGGER trg_enforce_business_booking_limit/);
+  assert.match(sql, /CREATE TRIGGER trg_enforce_staff_plan_limit/);
+  assert.match(sql, /RAISE EXCEPTION 'BOOKING_LIMIT_REACHED'/);
+  assert.match(sql, /RAISE EXCEPTION 'STAFF_LIMIT_REACHED'/);
+  assert.match(sql, /FOR UPDATE/);
 });
