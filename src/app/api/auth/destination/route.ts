@@ -15,5 +15,8 @@ export async function GET() {
     admin.from("businesses").select("id").eq("owner_id", user.id).limit(1).maybeSingle(),
     admin.from("staff").select("id").eq("auth_user_id", user.id).eq("is_active", true).maybeSingle(),
   ]);
-  if (businessError || staffError) {\n    return NextResponse.json({ error: "SERVER_ERROR" }, { status: 503, headers: { "Cache-Control": "no-store" } });\n  }\n  return NextResponse.json({ destination: business ? "/dashboard" : staff ? "/staff-portal" : "/onboarding" }, { headers: { "Cache-Control": "no-store" } });
+  if (businessError || staffError) {
+    return NextResponse.json({ error: "SERVER_ERROR" }, { status: 503, headers: { "Cache-Control": "no-store" } });
+  }
+  return NextResponse.json({ destination: business ? "/dashboard" : staff ? "/staff-portal" : "/onboarding" }, { headers: { "Cache-Control": "no-store" } });
 }
