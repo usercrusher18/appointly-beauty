@@ -13,7 +13,7 @@ export default async function PublicBookingPage({
 
   const { data: business, error: businessError } = await supabase
     .from("businesses")
-    .select("id, slug, name, description, logo_url, phone, address, timezone, currency, default_language, max_advance_days")
+    .select("id, slug, name, description, logo_url, cover_image_url, brand_primary_color, booking_notice, cancellation_policy, booking_enabled, allow_customer_notes, phone, address, timezone, currency, default_language, max_advance_days")
     .eq("slug", slug)
     .eq("is_active", true)
     .maybeSingle();
@@ -24,6 +24,19 @@ export default async function PublicBookingPage({
   }
 
   if (!business) notFound();
+
+  if (!business.booking_enabled) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-[var(--bg-page)] p-6">
+        <section className="w-full max-w-lg rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-8 text-center">
+          {business.logo_url && <img src={business.logo_url} alt="" className="mx-auto mb-4 h-16 w-16 rounded-2xl object-cover" />}
+          <h1 className="text-xl font-semibold">{business.name}</h1>
+          <p className="mt-3 text-sm text-[var(--text-secondary)]">Onlayn rezervasiyalar müvəqqəti dayandırılıb. Please contact the salon directly.</p>
+          {business.phone && <a className="mt-5 inline-flex rounded-xl bg-[var(--accent-primary)] px-4 py-2.5 text-sm font-medium text-white" href={`tel:${business.phone}`}>{business.phone}</a>}
+        </section>
+      </main>
+    );
+  }
 
   const [
     { data: services, error: servicesError },
