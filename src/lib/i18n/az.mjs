@@ -196,6 +196,11 @@ export const az = {
     activate: "Aktiv et",
     saveStaffSuccess: "Usta məlumatları yadda saxlanıldı.",
     invalidAvatar: "Yalnız JPG, PNG və ya WEBP (maks. 2MB) şəkillər qəbul olunur.",
+    inviteAccess: "Hesaba dəvət et",
+    accessActive: "Hesab aktivdir",
+    inviteSent: "Dəvət e-poçtu göndərildi.",
+    inviteEmailRequired: "Əvvəlcə usta üçün e-poçt əlavə edin",
+    inviteFailed: "Dəvət göndərilmədi. E-poçt xidmətini və ünvanı yoxlayın.",
   },
   services: {
     title: "Xidmətlər",
