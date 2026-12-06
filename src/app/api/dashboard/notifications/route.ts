@@ -35,7 +35,7 @@ export async function PATCH(request: NextRequest) {
       { status: bodyResult.status, headers: { "Cache-Control": "no-store" } }
     );
   }
-  const body = bodyResult.data;
+  const body = bodyResult.data as Record<string, unknown>;
   const parsed = notificationIdSchema.safeParse(body?.id);
   if (!parsed.success) return NextResponse.json({ error: "VALIDATION" }, { status: 400 });
 
