@@ -7,6 +7,7 @@ import { checkRateLimit } from "@/lib/rate-limit";
 const KNOWN_BOOKING_ERRORS = new Set([
   "VALIDATION",
   "BUSINESS_NOT_FOUND",
+  "BOOKING_PAUSED",
   "BOOKING_LIMIT_REACHED",
   "SERVICE_NOT_FOUND",
   "STAFF_NOT_AVAILABLE_FOR_SERVICE",
