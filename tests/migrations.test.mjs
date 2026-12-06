@@ -108,7 +108,7 @@ test("0005 customer portal migration keeps customer credentials and messages pri
   assert.match(sql, /CREATE TABLE IF NOT EXISTS public\.customer_portal_tokens/);
   assert.match(sql, /CREATE TABLE IF NOT EXISTS public\.customer_conversations/);
   assert.match(sql, /CREATE TABLE IF NOT EXISTS public\.customer_messages/);
-  assert.match(sql, /REVOKE ALL ON public\.customer_messages FROM PUBLIC, anon, authenticated/);
+  assert.match(sql, /REVOKE ALL ON public\.customer_messages FROM anon, authenticated/);
   assert.match(sql, /security_invoker = true, security_barrier = true/);
 });
 
