@@ -5,6 +5,7 @@ import {
   computeServiceAvailability,
   localDateTimeToUtcMs,
   getLocalDateString,
+  isValidDateString,
 } from "../src/lib/booking/availability.mjs";
 
 const DATE = "2026-12-10"; // Thursday
@@ -229,4 +230,55 @@ test("availability skips DST-gap and repeated-hour start/end slots", () => {
     now: new Date("2026-10-31T12:00:00Z"), workingHours: hours, appointments: [],
   }).map((slot) => slot.time);
   assert.deepEqual(fall, ["02:00", "02:30", "03:00", "03:30"]);
+});
+
+
+test("rejects invalid Gregorian calendar dates instead of normalizing them", () => {
+  assert.equal(isValidDateString("2026-02-28"), true);
+  assert.equal(isValidDateString("2026-02-31"), false);
+  assert.equal(isValidDateString("2026-13-01"), false);
+  assert.throws(
+    () => localDateTimeToUtcMs("2026-02-31", 9 * 60, "America/New_York"),
+    /Invalid local date\/time/
+  );
+});
+
+test("service-duration-derived end wall times remain valid across the 2026 New York DST changes", () => {
+  const springStart = localDateTimeToUtcMs("2026-03-08", 90, "America/New_York"); // 01:30 EST
+  const springEnd = springStart + 60 * 60_000;
+  assert.equal(new Date(springEnd).toISOString(), "2026-03-08T07:30:00.000Z");
+  assert.equal(localDateTimeToUtcMs("2026-03-08", 3 * 60 + 30, "America/New_York"), springEnd);
+
+  const fallStart = localDateTimeToUtcMs("2026-11-01", 30, "America/New_York"); // 00:30 EDT
+  const fallEnd = fallStart + 60 * 60_000;
+  assert.equal(
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+    }).format(new Date(fallEnd)),
+    "01:30"
+  );
+  assert.throws(
+    () => localDateTimeToUtcMs("2026-11-01", 90, "America/New_York"),
+    /Ambiguous local time/
+  );
+});
+
+test("availability includes spring-forward 01:30 + 60m but excludes fall-back 00:30 + 60m", () => {
+  const hours = {
+    is_open: true, open_time: "00:00", close_time: "04:00",
+    break_start: null, break_end: null,
+  };
+  const spring = computeSingleCalendarSlots({
+    dateStr: "2026-03-08", durationMinutes: 60, slotIntervalMinutes: 30,
+    leadTimeMinutes: 0, timeZone: "America/New_York",
+    now: new Date("2026-03-07T12:00:00Z"), workingHours: hours, appointments: [],
+  });
+  assert.ok(spring.some((slot) => slot.time === "01:30"));
+
+  const fall = computeSingleCalendarSlots({
+    dateStr: "2026-11-01", durationMinutes: 60, slotIntervalMinutes: 30,
+    leadTimeMinutes: 0, timeZone: "America/New_York",
+    now: new Date("2026-10-31T12:00:00Z"), workingHours: hours, appointments: [],
+  });
+  assert.ok(!fall.some((slot) => slot.time === "00:30"));
 });
