@@ -1,11 +1,6 @@
 import "server-only";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash } from "node:crypto";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
-
-export function createCustomerAccessToken() {
-  const token = randomBytes(32).toString("base64url");
-  return { token, tokenHash: createHash("sha256").update(token).digest("hex") };
-}
 
 export function hashCustomerAccessToken(token: string) {
   return createHash("sha256").update(token).digest("hex");
