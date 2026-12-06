@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { Calendar, CheckCircle2, MapPin, Sparkles, UserCheck, Users } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
@@ -58,6 +58,7 @@ export function PublicBookingFlow({
   const [customerPhone, setCustomerPhone] = useState("");
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmation, setConfirmation] = useState<{
     appointment_id: string;
@@ -124,8 +125,9 @@ export function PublicBookingFlow({
 
   const handleConfirm = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedService || !selectedSlot) return;
+    if (submittingRef.current || !selectedService || !selectedSlot) return;
 
+    submittingRef.current = true;
     setSubmitting(true);
     setError(null);
 
@@ -156,6 +158,7 @@ export function PublicBookingFlow({
     } catch {
       setError(t.common.errorGeneric);
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };
@@ -264,6 +267,7 @@ export function PublicBookingFlow({
                 <button
                   key={svc.id}
                   type="button"
+                  disabled={submitting}
                   onClick={() => {
                     if (selectedServiceId === svc.id) return;
                     setSelectedServiceId(svc.id);
@@ -293,6 +297,7 @@ export function PublicBookingFlow({
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               <button
                 type="button"
+                disabled={submitting}
                 onClick={() => {
                   if (selectedStaffId === null) return;
                   setSelectedStaffId(null);
@@ -322,6 +327,7 @@ export function PublicBookingFlow({
                   <button
                     key={member.id}
                     type="button"
+                    disabled={submitting}
                     onClick={() => setSelectedStaffId(member.id)}
                     className={`flex items-center gap-3 rounded-xl border p-3.5 text-left transition-colors ${
                       active
@@ -364,6 +370,7 @@ export function PublicBookingFlow({
               <Calendar className="h-4 w-4 text-[var(--text-secondary)]" />
               <input
                 type="date"
+                disabled={submitting}
                 min={getLocalDateString(new Date(), business.timezone)}
                 value={selectedDate}
                 onChange={(e) => {
@@ -382,7 +389,7 @@ export function PublicBookingFlow({
 
           <h3 className="mt-5 text-sm font-medium text-[var(--text-secondary)]">{t.booking.step4}</h3>
           <div className="mt-3 max-w-xs">
-            <input type="time" step={60} value={selectedTime}
+            <input type="time" step={60} disabled={submitting} value={selectedTime}
               onChange={(event) => {
                 const time = event.target.value;
                 if (time === selectedTime) return;
@@ -428,6 +435,8 @@ export function PublicBookingFlow({
                 <input
                   type="text"
                   required
+                  disabled={submitting}
+                  maxLength={120}
                   value={customerName}
                   onChange={(e) => setCustomerName(e.target.value)}
                   className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] px-3.5 py-2.5 text-sm outline-none focus:border-[var(--accent-primary)]"
@@ -438,6 +447,8 @@ export function PublicBookingFlow({
                 <input
                   type="tel"
                   required
+                  disabled={submitting}
+                  maxLength={32}
                   placeholder={t.booking.phonePlaceholder}
                   value={customerPhone}
                   onChange={(e) => setCustomerPhone(e.target.value)}
