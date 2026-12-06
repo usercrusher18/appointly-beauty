@@ -18,9 +18,6 @@ export default async function DashboardOverviewPage() {
   const todayDate = getLocalDateString(now, business.timezone);
   const [todayYear, todayMonth, todayDay] = todayDate.split("-").map(Number);
   const todayCalendarDate = new Date(Date.UTC(todayYear, todayMonth - 1, todayDay));
-  const tomorrowCalendarDate = new Date(todayCalendarDate);
-  tomorrowCalendarDate.setUTCDate(tomorrowCalendarDate.getUTCDate() + 1);
-  const tomorrowDate = tomorrowCalendarDate.toISOString().slice(0, 10);
   const weekStartCalendarDate = new Date(todayCalendarDate);
   weekStartCalendarDate.setUTCDate(weekStartCalendarDate.getUTCDate() - 6);
   const weekStartDate = weekStartCalendarDate.toISOString().slice(0, 10);
