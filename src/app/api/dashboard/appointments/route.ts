@@ -4,14 +4,19 @@ import { z } from "zod";
 import { getAuthenticatedBusiness } from "@/lib/auth-business";
 import { manualAppointmentSchema } from "@/lib/validation";
 
+const minutePrecisionDateTimeSchema = z.string().datetime().refine((value) => {
+  const instant = new Date(value);
+  return instant.getUTCSeconds() === 0 && instant.getUTCMilliseconds() === 0;
+}, { message: "Appointment time must be minute-precision" });
+
 const patchAppointmentSchema = z
   .object({
     id: z.string().uuid(),
     status: z.enum(["pending", "confirmed", "completed", "cancelled", "no_show"]).optional(),
     staff_id: z.string().uuid().nullable().optional(),
     notes: z.string().trim().max(500).nullable().optional(),
-    start_at: z.string().datetime().optional(),
-    end_at: z.string().datetime().optional(),
+    start_at: minutePrecisionDateTimeSchema.optional(),
+    end_at: minutePrecisionDateTimeSchema.optional(),
   })
   .refine((d) => (!d.start_at && !d.end_at) || (d.start_at && d.end_at && d.end_at > d.start_at), {
     message: "Both start_at and end_at are required with end_at > start_at",
