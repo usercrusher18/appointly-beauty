@@ -26,6 +26,12 @@ export interface Business {
   category: BusinessCategory;
   description: string | null;
   logo_url: string | null;
+  cover_image_url: string | null;
+  brand_primary_color: string;
+  booking_notice: string | null;
+  cancellation_policy: string | null;
+  booking_enabled: boolean;
+  allow_customer_notes: boolean;
   phone: string | null;
   email: string | null;
   address: string | null;
