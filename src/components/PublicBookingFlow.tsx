@@ -59,6 +59,7 @@ export function PublicBookingFlow({
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
+  const idempotencyRef = useRef<{ signature: string; key: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmation, setConfirmation] = useState<{
     appointment_id: string;
@@ -132,18 +133,23 @@ export function PublicBookingFlow({
     setError(null);
 
     try {
+    const payload = {
+      business_slug: business.slug,
+      service_id: selectedService.id,
+      staff_id: selectedStaffId,
+      start_at: selectedSlot.startAtIso,
+      customer_name: customerName,
+      customer_phone: customerPhone,
+      notes: notes || null,
+    };
+    const signature = JSON.stringify(payload);
+    if (!idempotencyRef.current || idempotencyRef.current.signature !== signature) {
+      idempotencyRef.current = { signature, key: crypto.randomUUID() };
+    }
     const res = await fetch("/api/public/book", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        business_slug: business.slug,
-        service_id: selectedService.id,
-        staff_id: selectedStaffId,
-        start_at: selectedSlot.startAtIso,
-        customer_name: customerName,
-        customer_phone: customerPhone,
-        notes: notes || null,
-      }),
+      body: JSON.stringify({ ...payload, idempotency_key: idempotencyRef.current.key }),
     });
 
     const json = await res.json().catch(() => ({}));
@@ -205,6 +211,7 @@ export function PublicBookingFlow({
             type="button"
             onClick={() => {
               setConfirmation(null);
+              idempotencyRef.current = null;
               setSelectedSlot(null);
             }}
             className="mt-3 w-full rounded-xl bg-[var(--accent-primary)] py-2.5 text-sm font-medium text-white hover:bg-[var(--accent-primary-hover)]"
