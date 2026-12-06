@@ -28,13 +28,16 @@ export async function GET(request: NextRequest) {
 
   const { data: business } = await admin
     .from("businesses")
-    .select("id, timezone, slot_interval_minutes, booking_lead_time_minutes, max_advance_days, is_active")
+    .select("id, timezone, slot_interval_minutes, booking_lead_time_minutes, max_advance_days, is_active, booking_enabled")
     .eq("slug", slug)
     .eq("is_active", true)
     .maybeSingle();
 
   if (!business) {
     return NextResponse.json({ error: "BUSINESS_NOT_FOUND" }, { status: 404 });
+  }
+  if (!business.booking_enabled) {
+    return NextResponse.json({ slots: [], error: "BOOKING_PAUSED" }, { status: 403 });
   }
 
   // Enforce max_advance_days and reject past dates in business timezone
