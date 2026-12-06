@@ -356,4 +356,5 @@ test("0028 removes the temporary anon booking compatibility bridge after the new
   assert.match(sql, /REVOKE SELECT \([\s\S]*?\) ON public\.services FROM anon/);
   assert.match(sql, /REVOKE ALL PRIVILEGES ON public\.public_staff_profiles FROM PUBLIC, anon/);
   assert.match(sql, /DROP FUNCTION IF EXISTS extensions\.is_active_public_business\(UUID\)/);
+  assert.match(sql, /REVOKE USAGE ON SCHEMA extensions FROM anon/);
 });
