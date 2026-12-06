@@ -26,6 +26,14 @@ export interface Business {
   category: BusinessCategory;
   description: string | null;
   logo_url: string | null;
+  cover_image_url: string | null;
+  brand_primary_color: string;
+  booking_notice: string | null;
+  cancellation_policy: string | null;
+  booking_enabled: boolean;
+  allow_customer_notes: boolean;
+  email_reminders_enabled: boolean;
+  reminder_hours_before: number;
   phone: string | null;
   email: string | null;
   address: string | null;
@@ -64,6 +72,7 @@ export interface Staff {
   avatar_url: string | null;
   is_active: boolean;
   display_order: number;
+  auth_user_id?: string | null;
   created_at: string;
 }
 

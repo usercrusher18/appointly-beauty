@@ -15,29 +15,36 @@ export default function SignupPage() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [sent, setSent] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
     setLoading(true);
     setError(null);
-    const supabase = createClient();
-    const { data, error: authError } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: { full_name: fullName, preferred_language: lang },
-      },
-    });
-    setLoading(false);
-    if (authError) {
-      setError(authError.message);
-      return;
-    }
-    if (data.session) {
-      router.push("/onboarding");
-      router.refresh();
-    } else {
-      router.push("/login");
+    try {
+      const supabase = createClient();
+      const { data, error: authError } = await supabase.auth.signUp({
+        email: email.trim().toLowerCase(),
+        password,
+        options: {
+          data: { full_name: fullName.trim(), preferred_language: lang },
+        },
+      });
+      if (authError) {
+        setError(authError.message);
+        return;
+      }
+      if (data.session) {
+        router.push("/onboarding");
+        router.refresh();
+      } else {
+        setSent(true);
+      }
+    } catch {
+      setError(t.common.errorGeneric);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -52,6 +59,11 @@ export default function SignupPage() {
         <h1 className="text-2xl font-semibold">{t.auth.signupTitle}</h1>
         <p className="mt-1 text-sm text-[var(--text-secondary)]">{t.auth.signupSubtitle}</p>
 
+        {sent && (
+          <div role="status" className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-800">
+            {t.auth.signupSuccess}
+          </div>
+        )}
         {error && (
           <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300">
             {error}
@@ -64,6 +76,8 @@ export default function SignupPage() {
             <input
               type="text"
               required
+              maxLength={120}
+              autoComplete="name"
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
               className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] px-3.5 py-2.5 text-sm outline-none focus:border-[var(--accent-primary)]"
@@ -74,6 +88,8 @@ export default function SignupPage() {
             <input
               type="email"
               required
+              maxLength={254}
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] px-3.5 py-2.5 text-sm outline-none focus:border-[var(--accent-primary)]"
@@ -84,7 +100,9 @@ export default function SignupPage() {
             <input
               type="password"
               required
-              minLength={6}
+              minLength={10}
+              maxLength={72}
+              autoComplete="new-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] px-3.5 py-2.5 text-sm outline-none focus:border-[var(--accent-primary)]"

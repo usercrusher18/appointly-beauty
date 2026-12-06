@@ -1,3 +1,4 @@
+import { readJsonBody } from "@/lib/http";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getAuthenticatedBusiness } from "@/lib/auth-business";
@@ -62,7 +63,14 @@ export async function POST(request: NextRequest) {
   if (!ctx) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
 
   const { supabase, business } = ctx;
-  const body = await request.json().catch(() => null);
+  const bodyResult = await readJsonBody(request);
+  if (!bodyResult.ok) {
+    return NextResponse.json(
+      { error: bodyResult.status === 413 ? "PAYLOAD_TOO_LARGE" : "VALIDATION" },
+      { status: bodyResult.status, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+  const body = bodyResult.data as Record<string, unknown>;
   const parsed = staffSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: "VALIDATION", details: parsed.error.flatten() }, { status: 400 });
@@ -112,6 +120,9 @@ export async function POST(request: NextRequest) {
     if (error.message === "INVALID_SERVICE_IDS") {
       return NextResponse.json({ error: "INVALID_SERVICE_IDS" }, { status: 400 });
     }
+    if (error.message === "STAFF_LIMIT_REACHED") {
+      return NextResponse.json({ error: "STAFF_LIMIT_REACHED" }, { status: 409 });
+    }
     if (error.message === "UNAUTHORIZED") {
       return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
     }
@@ -126,7 +137,14 @@ export async function PATCH(request: NextRequest) {
   if (!ctx) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
 
   const { supabase, business } = ctx;
-  const body = await request.json().catch(() => null);
+  const bodyResult = await readJsonBody(request);
+  if (!bodyResult.ok) {
+    return NextResponse.json(
+      { error: bodyResult.status === 413 ? "PAYLOAD_TOO_LARGE" : "VALIDATION" },
+      { status: bodyResult.status, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+  const body = bodyResult.data as Record<string, unknown>;
   const idParsed = uuidSchema.safeParse(body?.id);
   if (!idParsed.success) {
     return NextResponse.json({ error: "VALIDATION" }, { status: 400 });
@@ -179,6 +197,9 @@ export async function PATCH(request: NextRequest) {
   if (error) {
     if (error.message === "STAFF_NOT_FOUND") {
       return NextResponse.json({ error: "STAFF_NOT_FOUND" }, { status: 404 });
+    }
+    if (error.message === "STAFF_LIMIT_REACHED") {
+      return NextResponse.json({ error: "STAFF_LIMIT_REACHED" }, { status: 409 });
     }
     if (error.message === "INVALID_SERVICE_IDS") {
       return NextResponse.json({ error: "INVALID_SERVICE_IDS" }, { status: 400 });
