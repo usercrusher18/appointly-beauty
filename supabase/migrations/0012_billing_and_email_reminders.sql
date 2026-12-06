@@ -191,6 +191,69 @@ CREATE TRIGGER trg_queue_reminders_after_customer_email_update
   AFTER INSERT OR UPDATE OF email ON public.customers
   FOR EACH ROW EXECUTE FUNCTION public.queue_reminders_after_customer_email_update();
 
+
+CREATE OR REPLACE FUNCTION public.sync_business_email_reminders()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $
+DECLARE
+  v_appointment RECORD;
+  v_customer RECORD;
+BEGIN
+  IF NOT NEW.email_reminders_enabled THEN
+    UPDATE public.appointment_email_reminders
+    SET status = 'cancelled', updated_at = now()
+    WHERE business_id = NEW.id AND status IN ('queued', 'failed', 'sending');
+    RETURN NEW;
+  END IF;
+
+  FOR v_appointment IN
+    SELECT a.id, a.customer_id, a.start_at,
+           c.email, c.full_name
+    FROM public.appointments a
+    JOIN public.customers c ON c.id = a.customer_id AND c.business_id = a.business_id
+    WHERE a.business_id = NEW.id
+      AND a.status IN ('pending', 'confirmed')
+      AND a.start_at > now()
+      AND NULLIF(trim(COALESCE(c.email, '')), '') IS NOT NULL
+  LOOP
+    INSERT INTO public.appointment_email_reminders (
+      business_id, appointment_id, recipient_email, customer_name,
+      business_name, appointment_start_at, timezone, due_at, next_attempt_at
+    ) VALUES (
+      NEW.id, v_appointment.id, trim(v_appointment.email), v_appointment.full_name,
+      NEW.name, v_appointment.start_at, NEW.timezone,
+      GREATEST(now(), v_appointment.start_at - make_interval(hours => NEW.reminder_hours_before)), now()
+    )
+    ON CONFLICT (appointment_id, reminder_type) DO UPDATE
+    SET recipient_email = EXCLUDED.recipient_email,
+        customer_name = EXCLUDED.customer_name,
+        business_name = EXCLUDED.business_name,
+        appointment_start_at = EXCLUDED.appointment_start_at,
+        timezone = EXCLUDED.timezone,
+        due_at = EXCLUDED.due_at,
+        next_attempt_at = now(),
+        status = 'queued',
+        updated_at = now()
+    WHERE public.appointment_email_reminders.status IN ('queued', 'failed');
+  END LOOP;
+
+  RETURN NEW;
+END;
+$;
+
+DROP TRIGGER IF EXISTS trg_sync_business_email_reminders ON public.businesses;
+CREATE TRIGGER trg_sync_business_email_reminders
+  AFTER UPDATE OF email_reminders_enabled, reminder_hours_before ON public.businesses
+  FOR EACH ROW
+  WHEN (OLD.email_reminders_enabled IS DISTINCT FROM NEW.email_reminders_enabled
+     OR OLD.reminder_hours_before IS DISTINCT FROM NEW.reminder_hours_before)
+  EXECUTE FUNCTION public.sync_business_email_reminders();
+
+REVOKE ALL ON FUNCTION public.sync_business_email_reminders() FROM PUBLIC, anon, authenticated;
+
 -- The worker runs with service_role only. Do not expose queue or webhook tables through client APIs.
 REVOKE ALL ON FUNCTION public.queue_appointment_email_reminder() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.queue_reminders_after_customer_email_update() FROM PUBLIC, anon, authenticated;
