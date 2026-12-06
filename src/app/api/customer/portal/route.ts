@@ -47,6 +47,7 @@ export async function GET(request: NextRequest) {
       .eq("conversation_id", conversation.id)
       .order("created_at", { ascending: false })
       .limit(100);
+    if (messagesError) return NextResponse.json({ error: "SERVER_ERROR" }, { status: 503, headers: { "Cache-Control": "private, no-store" } });
     messages = (data || []).reverse();
     await admin.from("customer_messages").update({ read_at: new Date().toISOString() })
       .in("id", (data || []).map((message) => message.id)).in("sender_role", ["business", "staff"]).is("read_at", null);
