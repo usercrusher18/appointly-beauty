@@ -10,7 +10,7 @@ export async function POST(request: NextRequest) {
   const ctx = await getAuthenticatedBusiness();
   if (!ctx) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
 
-  if (!checkRateLimit(`staff-invite:${ctx.userId}`, 10, 60 * 60_000)) {
+  if (!(await checkRateLimit(`staff-invite:${ctx.userId}`, 10, 60 * 60_000))) {
     return NextResponse.json({ error: "RATE_LIMITED" }, { status: 429 });
   }
   const body = await request.json().catch(() => null);
