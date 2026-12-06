@@ -51,6 +51,22 @@ export function minutesToTime(totalMinutes) {
 }
 
 /**
+ * Validate a real Gregorian calendar date in YYYY-MM-DD form.
+ * @param {string} dateStr
+ * @returns {boolean}
+ */
+export function isValidDateString(dateStr) {
+  if (typeof dateStr !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return false;
+  const [year, month, day] = dateStr.split("-").map(Number);
+  const date = new Date(0);
+  date.setUTCHours(0, 0, 0, 0);
+  date.setUTCFullYear(year, month - 1, day);
+  return date.getUTCFullYear() === year
+    && date.getUTCMonth() === month - 1
+    && date.getUTCDate() === day;
+}
+
+/**
  * Compute UTC epoch ms for a local date + minutes in a given IANA timezone.
  * @param {string} dateStr "YYYY-MM-DD"
  * @param {number} minutesFromMidnight
@@ -58,7 +74,7 @@ export function minutesToTime(totalMinutes) {
  * @returns {number}
  */
 export function localDateTimeToUtcMs(dateStr, minutesFromMidnight, timeZone = "Asia/Baku") {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)
+  if (!isValidDateString(dateStr)
     || !Number.isInteger(minutesFromMidnight)
     || minutesFromMidnight < 0
     || minutesFromMidnight >= 24 * 60) {
