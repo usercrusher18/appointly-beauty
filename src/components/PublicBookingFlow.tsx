@@ -20,6 +20,11 @@ export function PublicBookingFlow({
   staffServices: Array<{ staff_id: string; service_id: string }>;
 }) {
   const { t, lang } = useLanguage();
+  const brandStyle = {
+    "--accent-primary": business.brand_primary_color || "#7c3aed",
+    "--accent-primary-hover": business.brand_primary_color || "#7c3aed",
+    "--accent-soft": `color-mix(in srgb, ${business.brand_primary_color || "#7c3aed"} 12%, white)`,
+  } as React.CSSProperties;
   const [selectedServiceId, setSelectedServiceId] = useState<string>(services[0]?.id || "");
   const [selectedStaffId, setSelectedStaffId] = useState<string | null>(null); // null = "Any available specialist"
   const [selectedDate, setSelectedDate] = useState<string>(() => getLocalDateString(new Date(), business.timezone));
@@ -203,13 +208,14 @@ export function PublicBookingFlow({
   }
 
   return (
-    <div className="min-h-screen bg-[var(--bg-page)] pb-16">
+    <div className="min-h-screen bg-[var(--bg-page)] pb-16" style={brandStyle}>
       {/* Salon Header */}
       <header className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+        {business.cover_image_url && <div className="h-32 w-full overflow-hidden sm:h-44"><img src={business.cover_image_url} alt="" className="h-full w-full object-cover" /></div>}
         <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-5 sm:px-6">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--accent-primary)] text-white">
-              <Sparkles className="h-5 w-5" />
+            <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl bg-[var(--accent-primary)] text-white">
+              {business.logo_url ? <img src={business.logo_url} alt="" className="h-full w-full object-cover" /> : <Sparkles className="h-5 w-5" />}
             </div>
             <div>
               <h1 className="text-lg font-semibold sm:text-xl">{business.name}</h1>
@@ -388,7 +394,7 @@ export function PublicBookingFlow({
               </div>
             </div>
 
-            <div>
+            {business.allow_customer_notes && <div>
               <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">{t.booking.notesOptional}</label>
               <input
                 type="text"
@@ -396,7 +402,7 @@ export function PublicBookingFlow({
                 onChange={(e) => setNotes(e.target.value)}
                 className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] px-3.5 py-2.5 text-sm outline-none focus:border-[var(--accent-primary)]"
               />
-            </div>
+            </div>}
 
             <button
               type="submit"
