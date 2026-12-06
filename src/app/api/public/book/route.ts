@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createCustomerAccessToken } from "@/lib/customer-portal";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { publicBookingSchema } from "@/lib/validation";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -95,29 +94,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "SERVER_ERROR" }, { status: 500 });
   }
 
-  // Email is optional. The customer-email trigger schedules a reminder only when
-  // the salon has explicitly enabled reminders in its settings.
-  if (parsed.data.customer_email) {
-    const { error: emailError } = await admin.from("customers")
-      .update({ email: parsed.data.customer_email.trim(), updated_at: new Date().toISOString() })
-      .eq("id", appointment.customer_id)
-      .eq("business_id", appointment.business_id);
-    if (emailError) {
-      console.error("[PUBLIC BOOKING] Customer email update failed:", emailError.message);
-    }
-  }
-
-  const { token, tokenHash } = createCustomerAccessToken();
-  const expiresAt = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString();
-  const { error: tokenError } = await admin.from("customer_portal_tokens").insert({
-    token_hash: tokenHash,
-    business_id: appointment.business_id,
-    customer_id: appointment.customer_id,
-    expires_at: expiresAt,
-  });
-  if (tokenError) {
-    return NextResponse.json({ error: "SERVER_ERROR" }, { status: 500 });
-  }
 
   const { error: conversationError } = await admin
     .from("customer_conversations")
@@ -139,6 +115,5 @@ export async function POST(request: NextRequest) {
       end_at: created.end_at,
       status: created.status,
     },
-    access_token: token,
   }, { status: 201 });
 }
