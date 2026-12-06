@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  Bell,
   Calendar,
   Check,
   Copy,
@@ -24,6 +25,16 @@ import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import type { Business } from "@/types/database";
 
+type OwnerNotification = {
+  id: string;
+  notification_type: "booking_created" | "customer_message";
+  title: string;
+  body: string;
+  reference_id: string | null;
+  read_at: string | null;
+  created_at: string;
+};
+
 export function DashboardShell({
   business,
   children,
@@ -36,6 +47,48 @@ export function DashboardShell({
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [notifications, setNotifications] = useState<OwnerNotification[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    const loadNotifications = async () => {
+      try {
+        const response = await fetch("/api/dashboard/notifications", { cache: "no-store" });
+        if (!response.ok) return;
+        const json = await response.json();
+        if (active) {
+          setNotifications(Array.isArray(json.notifications) ? json.notifications : []);
+          setUnreadCount(Number(json.unread_count) || 0);
+        }
+      } catch {
+        // Notification polling is non-blocking for the dashboard.
+      }
+    };
+    void loadNotifications();
+    const interval = window.setInterval(loadNotifications, 30000);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
+  }, []);
+
+  const openNotification = async (notification: OwnerNotification) => {
+    if (!notification.read_at) {
+      await fetch("/api/dashboard/notifications", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: notification.id }),
+      });
+      setNotifications((current) => current.map((item) =>
+        item.id === notification.id ? { ...item, read_at: new Date().toISOString() } : item
+      ));
+      setUnreadCount((current) => Math.max(0, current - 1));
+    }
+    setNotificationsOpen(false);
+    router.push(notification.notification_type === "booking_created" ? "/dashboard/appointments" : "/dashboard/messages");
+  };
 
   const navItems = [
     { href: "/dashboard", label: t.dashboard.overview, icon: LayoutDashboard },
@@ -181,6 +234,40 @@ export function DashboardShell({
           </div>
 
           <div className="flex items-center gap-2.5">
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setNotificationsOpen((open) => !open)}
+                aria-label={lang === "az" ? "Bildirişlər" : "Notifications"}
+                aria-expanded={notificationsOpen}
+                className="relative rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] p-2 text-[var(--text-secondary)] hover:bg-[var(--bg-muted)]"
+              >
+                <Bell className="h-4 w-4" />
+                {unreadCount > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-semibold text-white">{unreadCount > 9 ? "9+" : unreadCount}</span>}
+              </button>
+              {notificationsOpen && (
+                <div className="absolute right-0 top-12 z-50 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-xl">
+                  <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-4 py-3">
+                    <p className="text-sm font-semibold">{lang === "az" ? "Bildirişlər" : "Notifications"}</p>
+                    <span className="text-xs text-[var(--text-secondary)]">{unreadCount} {lang === "az" ? "oxunmamış" : "unread"}</span>
+                  </div>
+                  <div className="max-h-80 overflow-y-auto">
+                    {notifications.length === 0 ? (
+                      <p className="p-5 text-center text-sm text-[var(--text-secondary)]">{lang === "az" ? "Hələ bildiriş yoxdur." : "No notifications yet."}</p>
+                    ) : notifications.map((notification) => (
+                      <button key={notification.id} type="button" onClick={() => void openNotification(notification)} className={`block w-full border-b border-[var(--border-subtle)] px-4 py-3 text-left hover:bg-[var(--bg-muted)] ${notification.read_at ? "" : "bg-[var(--accent-soft)]"}`}>
+                        <span className="flex items-start justify-between gap-2">
+                          <span className="text-sm font-semibold">{notification.title}</span>
+                          {!notification.read_at && <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-[var(--accent-primary)]" />}
+                        </span>
+                        <span className="mt-1 block text-xs text-[var(--text-secondary)]">{notification.body}</span>
+                        <span className="mt-1 block text-[10px] text-[var(--text-secondary)]">{new Date(notification.created_at).toLocaleString(lang === "az" ? "az-AZ" : "en-US")}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
             <LanguageSwitcher />
             <ThemeToggle />
           </div>
