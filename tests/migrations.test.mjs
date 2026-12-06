@@ -253,6 +253,7 @@ test("0015 removes anonymous access to salon internals, including service and sc
   assert.ok(sql.includes("DROP POLICY IF EXISTS business_working_hours_public_read"));
   assert.ok(sql.includes("DROP POLICY IF EXISTS staff_working_hours_public_read"));
   assert.ok(sql.includes("DROP POLICY IF EXISTS staff_services_public_read"));
+  assert.ok(sql.includes("DROP POLICY IF EXISTS staff_public_read"));
   assert.ok(sql.includes("REVOKE ALL PRIVILEGES ON TABLE public.services FROM PUBLIC, anon"));
   assert.ok(sql.includes("REVOKE ALL PRIVILEGES ON TABLE public.staff_working_hours FROM PUBLIC, anon"));
   assert.ok(sql.includes("REVOKE ALL PRIVILEGES ON public.public_staff_profiles FROM PUBLIC, anon"));
