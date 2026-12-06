@@ -112,6 +112,9 @@ export async function POST(request: NextRequest) {
     if (error.message === "INVALID_SERVICE_IDS") {
       return NextResponse.json({ error: "INVALID_SERVICE_IDS" }, { status: 400 });
     }
+    if (error.message === "STAFF_LIMIT_REACHED") {
+      return NextResponse.json({ error: "STAFF_LIMIT_REACHED" }, { status: 409 });
+    }
     if (error.message === "UNAUTHORIZED") {
       return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
     }
@@ -179,6 +182,9 @@ export async function PATCH(request: NextRequest) {
   if (error) {
     if (error.message === "STAFF_NOT_FOUND") {
       return NextResponse.json({ error: "STAFF_NOT_FOUND" }, { status: 404 });
+    }
+    if (error.message === "STAFF_LIMIT_REACHED") {
+      return NextResponse.json({ error: "STAFF_LIMIT_REACHED" }, { status: 409 });
     }
     if (error.message === "INVALID_SERVICE_IDS") {
       return NextResponse.json({ error: "INVALID_SERVICE_IDS" }, { status: 400 });
