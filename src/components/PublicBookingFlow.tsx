@@ -52,7 +52,6 @@ export function PublicBookingFlow({
   const [selectedSlot, setSelectedSlot] = useState<AvailabilitySlot | null>(null);
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
-  const [customerEmail, setCustomerEmail] = useState("");
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -60,7 +59,6 @@ export function PublicBookingFlow({
     appointment_id: string;
     assigned_staff_id: string | null;
     start_at: string;
-    access_token: string;
   } | null>(null);
 
   const selectedService = useMemo(
@@ -150,7 +148,6 @@ export function PublicBookingFlow({
         start_at: selectedSlot.startAtIso,
         customer_name: customerName,
         customer_phone: customerPhone,
-        customer_email: customerEmail.trim() || null,
         notes: notes || null,
       }),
     });
@@ -163,7 +160,7 @@ export function PublicBookingFlow({
       return;
     }
 
-    setConfirmation({ ...json.booking, access_token: json.access_token });
+    setConfirmation({ ...json.booking });
     } catch {
       setError(t.common.errorGeneric);
     } finally {
@@ -205,12 +202,9 @@ export function PublicBookingFlow({
             </div>
           </div>
 
-          <a
-            href={"/my-appointments?token=" + encodeURIComponent(confirmation.access_token)}
-            className="mt-6 block w-full rounded-xl border border-[var(--border-subtle)] px-4 py-3 text-sm font-medium text-[var(--accent-primary)] hover:bg-[var(--bg-muted)]"
-          >
-            Randevularım və salonla yazışma
-          </a>
+          <p className="mt-6 rounded-xl bg-[var(--bg-page)] px-4 py-3 text-sm text-[var(--text-secondary)]">
+            Randevunuz təsdiqləndi. Müştəri portalına giriş təhlükəsiz telefon/e-poçt təsdiqi əlavə edilənədək müvəqqəti dayandırılıb.
+          </p>
 
           <button
             type="button"
@@ -414,13 +408,7 @@ export function PublicBookingFlow({
               </div>
             </div>
 
-            <div>
-              <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">{lang === "az" ? "E-poçt (istəyə bağlı)" : "Email (optional)"}</label>
-              <input type="email" autoComplete="email" value={customerEmail} onChange={(e) => setCustomerEmail(e.target.value)} maxLength={254} placeholder="name@example.com" className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] px-3.5 py-2.5 text-sm outline-none focus:border-[var(--accent-primary)]" />
-              <p className="mt-1 text-xs text-[var(--text-secondary)]">{lang === "az" ? "E-poçt yalnız rezervasiya məlumatları və salon xatırlatmaları üçün istifadə olunur." : "Used only for booking information and salon reminders."}</p>
-            </div>
-
-            {business.allow_customer_notes && <div>
+                        {business.allow_customer_notes && <div>
               <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">{t.booking.notesOptional}</label>
               <input
                 type="text"
