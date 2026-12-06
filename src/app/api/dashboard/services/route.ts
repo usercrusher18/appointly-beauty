@@ -51,7 +51,7 @@ export async function POST(request: NextRequest) {
       { status: bodyResult.status, headers: { "Cache-Control": "no-store" } }
     );
   }
-  const body = bodyResult.data;
+  const body = bodyResult.data as Record<string, unknown>;
   const parsed = serviceSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: "VALIDATION", details: parsed.error.flatten() }, { status: 400 });
