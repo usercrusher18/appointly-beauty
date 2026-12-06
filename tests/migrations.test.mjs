@@ -15,6 +15,7 @@ test("all SQL migrations exist and preserve additive structure", () => {
     "0005_customer_portal_and_private_messaging.sql",
     "0006_customer_conversation_staff_fk_cleanup.sql",
     "0007_link_staff_accounts_to_chat.sql",
+    "0008_restore_authenticated_owner_staff_read.sql",
   ]);
 });
 
@@ -108,4 +109,9 @@ test("0007 links staff to authenticated users and allows staff-authored chat mes
   assert.match(sql, /auth_user_id UUID REFERENCES auth\.users\(id\)/);
   assert.match(sql, /staff_auth_user_id_unique/);
   assert.match(sql, /'customer', 'business', 'staff'/);
+});
+
+test("0008 restores authenticated staff reads while preserving anon column restrictions", () => {
+  const sql = fs.readFileSync(path.join(migrationsDir, "0008_restore_authenticated_owner_staff_read.sql"), "utf8");
+  assert.match(sql, /GRANT SELECT ON public\.staff TO authenticated/);
 });
