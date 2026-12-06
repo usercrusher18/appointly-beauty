@@ -96,6 +96,95 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "SERVER_ERROR" }, { status: 500 });
   }
 
+  if (parsed.data.customer_email) {
+    const { error: emailError } = await admin.from("customers")
+      .update({ email: parsed.data.customer_email.trim(), updated_at: new Date().toISOString() })
+      .eq("id", appointment.customer_id)
+      .eq("business_id", appointment.business_id);
+    if (emailError) console.error("[PUBLIC BOOKING] Customer email update failed:", emailError.message);
+  }
+
+  const { token, tokenHash } = createCustomerAccessToken();
+  const expiresAt = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString();
+  const { error: tokenError } = await admin.from("customer_portal_tokens").insert({
+    token_hash: tokenHash,
+    business_id: appointment.business_id,
+    customer_id: appointment.customer_id,
+    expires_at: expiresAt,
+  });
+  if (tokenError) {
+    return NextResponse.json({ error: "SERVER_ERROR" }, { status: 500 });
+  }
+
+  const { error: conversationError } = await admin
+    .from("customer_conversations")
+    .upsert({
+      business_id: appointment.business_id,
+      customer_id: appointment.customer_id,
+      assigned_staff_id: appointment.staff_id,
+      last_message_at: new Date().toISOString(),
+    }, { onConflict: "business_id,customer_id" });
+  if (conversationError) {
+    console.error("[PUBLIC BOOKING] Conversation initialization failed:", conversationError.message);
+  }
+
+  return NextResponse.json({
+    booking: {
+      appointment_id: created.appointment_id,
+      assigned_staff_id: created.assigned_staff_id,
+      start_at: created.start_at,
+      end_at: created.end_at,
+      status: created.status,
+    },
+    access_token: token,
+  }, { status: 201 });
+}
+
+/* duplicate-block-marker */
+  if (appointmentError || !appointment) {
+    return NextResponse.json({ error: "SERVER_ERROR" }, { status: 500 });
+  }
+
+  const { token, tokenHash } = createCustomerAccessToken();
+  const expiresAt = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString();
+  const { error: tokenError } = await admin.from("customer_portal_tokens").insert({
+    token_hash: tokenHash,
+    business_id: appointment.business_id,
+    customer_id: appointment.customer_id,
+    expires_at: expiresAt,
+  });
+  if (tokenError) {
+    return NextResponse.json({ error: "SERVER_ERROR" }, { status: 500 });
+  }
+
+  const { error: conversationError } = await admin
+    .from("customer_conversations")
+    .upsert({
+      business_id: appointment.business_id,
+      customer_id: appointment.customer_id,
+      assigned_staff_id: appointment.staff_id,
+      last_message_at: new Date().toISOString(),
+    }, { onConflict: "business_id,customer_id" });
+  if (conversationError) {
+    // The booking and access token remain valid; the conversation is created on first message.
+    console.error("[PUBLIC BOOKING] Conversation initialization failed:", conversationError.message);
+  }
+
+  return NextResponse.json({
+    booking: {
+      appointment_id: created.appointment_id,
+      assigned_staff_id: created.assigned_staff_id,
+      start_at: created.start_at,
+      end_at: created.end_at,
+      status: created.status,
+    },
+    access_token: token,
+  }, { status: 201 });
+}
+  if (appointmentError || !appointment) {
+    return NextResponse.json({ error: "SERVER_ERROR" }, { status: 500 });
+  }
+
   const { token, tokenHash } = createCustomerAccessToken();
   const expiresAt = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString();
   const { error: tokenError } = await admin.from("customer_portal_tokens").insert({
