@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { publicBookingSchema } from "@/lib/validation";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkRateLimit, getTrustedClientIp } from "@/lib/rate-limit";
 import { getLocalDateString, localDateTimeToUtcMs } from "@/lib/booking/availability";
 
 const KNOWN_BOOKING_ERRORS = new Set([
@@ -20,7 +20,8 @@ const KNOWN_BOOKING_ERRORS = new Set([
 ]);
 
 export async function POST(request: NextRequest) {
-  const ip = request.headers.get("x-real-ip")?.trim() || "unknown";
+  const ip = getTrustedClientIp(request);
+  if (!ip) return NextResponse.json({ error: "SERVICE_TEMPORARILY_UNAVAILABLE" }, { status: 503, headers: { "Retry-After": "60", "Cache-Control": "no-store" } });
   const rateLimit = await checkRateLimit(`book:${ip}`, 15, 60_000);
   if (rateLimit === "limited") {
     return NextResponse.json({ error: "RATE_LIMITED" }, { status: 429, headers: { "Retry-After": "60", "Cache-Control": "no-store" } });
