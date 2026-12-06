@@ -1,6 +1,7 @@
 import { getAuthenticatedBusiness } from "@/lib/auth-business";
 import { redirect } from "next/navigation";
 import { formatMinorCurrency } from "@/lib/currency";
+import { localDateTimeToUtcMs } from "@/lib/booking/availability";
 
 export const dynamic = "force-dynamic";
 
@@ -9,6 +10,23 @@ export default async function BillingPage() {
   if (!ctx) redirect("/login");
 
   const { supabase, business } = ctx;
+  const now = new Date();
+  const monthParts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: business.timezone,
+      year: "numeric",
+      month: "2-digit",
+    }).formatToParts(now).map((part) => [part.type, part.value])
+  );
+  const year = Number(monthParts.year);
+  const month = Number(monthParts.month);
+  const monthStartDate = `${year}-${String(month).padStart(2, "0")}-01`;
+  const nextMonthDate = month === 12
+    ? `${year + 1}-01-01`
+    : `${year}-${String(month + 1).padStart(2, "0")}-01`;
+  const monthStart = new Date(localDateTimeToUtcMs(monthStartDate, 0, business.timezone)).toISOString();
+  const nextMonthStart = new Date(localDateTimeToUtcMs(nextMonthDate, 0, business.timezone)).toISOString();
+
   const [{ data: subscription }, { data: plans }, { count: appointments }] = await Promise.all([
     supabase.from("business_subscriptions")
       .select("id, plan_id, status, current_period_start, current_period_end")
@@ -20,10 +38,20 @@ export default async function BillingPage() {
       .select("id", { count: "exact", head: true })
       .eq("business_id", business.id)
       .neq("status", "cancelled")
-      .gte("start_at", new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString()),
+      .gte("start_at", monthStart)
+      .lt("start_at", nextMonthStart),
   ]);
 
-  const plan = (plans || []).find((item) => item.id === (subscription?.plan_id || "free"))
+  const subscriptionIsCurrent = Boolean(
+    subscription
+    && subscription.status === "active"
+    && subscription.current_period_start
+    && subscription.current_period_end
+    && new Date(subscription.current_period_start).getTime() <= now.getTime()
+    && now.getTime() < new Date(subscription.current_period_end).getTime()
+  );
+  const effectivePlanId = subscriptionIsCurrent ? subscription!.plan_id : "free";
+  const plan = (plans || []).find((item) => item.id === effectivePlanId)
     || (plans || []).find((item) => item.id === "free");
   const used = appointments || 0;
   const limit = plan?.monthly_appointment_limit ?? null;
@@ -68,7 +96,7 @@ export default async function BillingPage() {
               <li>{item.monthly_appointment_limit ?? (az ? "Limitsiz" : "Unlimited")} {az ? "rezervasiya / ay" : "appointments / month"}</li>
               <li>{item.max_staff_members ?? (az ? "Limitsiz" : "Unlimited")} {az ? "usta" : "staff members"}</li>
             </ul>
-            {item.id === (subscription?.plan_id || "free") ? (
+            {item.id === effectivePlanId ? (
               <p className="mt-5 text-sm font-semibold text-[var(--accent-primary)]">{az ? "Cari plan" : "Current plan"}</p>
             ) : (
               <p className="mt-5 rounded-xl bg-[var(--bg-page)] p-3 text-xs text-[var(--text-secondary)]">{az ? "Ödəniş provayderi qoşulduqdan sonra planı buradan dəyişə biləcəksən." : "Plan changes will be available here after the payment provider is connected."}</p>
