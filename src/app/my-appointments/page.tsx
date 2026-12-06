@@ -11,7 +11,7 @@ type Appointment = {
   service?: { name: string } | null;
   staff?: { display_name: string } | null;
 };
-type Message = { id: string; sender_role: "customer" | "business"; body: string; created_at: string };
+type Message = { id: string; sender_role: "customer" | "business" | "staff"; body: string; created_at: string };
 
 export default function CustomerAppointmentsPage() {
   const [token, setToken] = useState("");
