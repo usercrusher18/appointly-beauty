@@ -59,22 +59,34 @@ export default function StaffManagementPage() {
   const [historyStaff, setHistoryStaff] = useState<EnrichedStaff | null>(null);
   const [historyItems, setHistoryItems] = useState<StaffAppointment[]>([]);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
+  const fetchData = useCallback(async () => {
     const [staffRes, svcRes] = await Promise.all([
       fetch("/api/dashboard/staff"),
       fetch("/api/dashboard/services"),
     ]);
     const staffJson = await staffRes.json();
     const svcJson = await svcRes.json();
+    return { staffJson, svcJson };
+  }, []);
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    const { staffJson, svcJson } = await fetchData();
     setStaffList(staffJson.staff || []);
     setServices(svcJson.services || []);
     setLoading(false);
-  }, []);
+  }, [fetchData]);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    let active = true;
+    void fetchData().then(({ staffJson, svcJson }) => {
+      if (!active) return;
+      setStaffList(staffJson.staff || []);
+      setServices(svcJson.services || []);
+      setLoading(false);
+    });
+    return () => { active = false; };
+  }, [fetchData]);
 
   const openCreate = () => {
     setEditingId(null);
