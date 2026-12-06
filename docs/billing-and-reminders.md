@@ -13,6 +13,7 @@ Configure these server-side environment variables in Vercel (never use a `NEXT_P
 - `CRON_SECRET`: a long random secret used to authenticate the worker.
 - `RESEND_API_KEY`: API key from the Resend account.
 - `RESEND_FROM_EMAIL`: sender address on a verified Resend domain.
+- `EMAIL_REMINDERS_SCHEDULER_ENABLED=true`: set this only after an external scheduler is configured to call the worker at the required frequency and a test run succeeds. The application refuses to enable reminders without this explicit confirmation.
 
 The repository does not currently contain a scheduled Cron job. Configure a scheduler that can call `GET /api/cron/email-reminders` at the required frequency with:
 `Authorization: Bearer <CRON_SECRET>`
