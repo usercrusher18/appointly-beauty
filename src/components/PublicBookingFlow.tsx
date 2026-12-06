@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Calendar, CheckCircle2, MapPin, Sparkles, UserCheck, Users } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { getLocalDateString } from "@/lib/booking/availability";
 import type { AvailabilitySlot } from "@/lib/booking/availability";
 import type { Business, PublicStaffProfile, Service } from "@/types/database";
 
@@ -21,7 +22,7 @@ export function PublicBookingFlow({
   const { t, lang } = useLanguage();
   const [selectedServiceId, setSelectedServiceId] = useState<string>(services[0]?.id || "");
   const [selectedStaffId, setSelectedStaffId] = useState<string | null>(null); // null = "Any available specialist"
-  const [selectedDate, setSelectedDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
+  const [selectedDate, setSelectedDate] = useState<string>(() => getLocalDateString(new Date(), business.timezone));
   const [selectedTime, setSelectedTime] = useState("");
   const [slots, setSlots] = useState<AvailabilitySlot[]>([]);
   const [loadingSlots, setLoadingSlots] = useState(false);
@@ -321,7 +322,7 @@ export function PublicBookingFlow({
               <Calendar className="h-4 w-4 text-[var(--text-secondary)]" />
               <input
                 type="date"
-                min={new Date().toISOString().slice(0, 10)}
+                min={getLocalDateString(new Date(), business.timezone)}
                 value={selectedDate}
                 onChange={(e) => setSelectedDate(e.target.value)}
                 className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] px-3 py-1.5 text-sm"
