@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Image from "next/image";
 import { Calendar, CheckCircle2, MapPin, Sparkles, UserCheck, Users } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { getLocalDateString } from "@/lib/booking/availability";
+import { isNextImageOptimizableUrl } from "@/lib/images";
 import type { AvailabilitySlot } from "@/lib/booking/availability";
 export type PublicBookingBusiness = {
   slug: string;
@@ -213,11 +215,11 @@ export function PublicBookingFlow({
     <div className="min-h-screen bg-[var(--bg-page)] pb-16" style={brandStyle}>
       {/* Salon Header */}
       <header className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]">
-        {business.cover_image_url && <div className="h-32 w-full overflow-hidden sm:h-44"><img src={business.cover_image_url} alt="" className="h-full w-full object-cover" /></div>}
+        {business.cover_image_url && <div className="h-32 w-full overflow-hidden sm:h-44"><Image src={business.cover_image_url} alt="" width={1280} height={320} unoptimized={!isNextImageOptimizableUrl(business.cover_image_url)} className="h-full w-full object-cover" /></div>}
         <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-5 sm:px-6">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl bg-[var(--accent-primary)] text-white">
-              {business.logo_url ? <img src={business.logo_url} alt="" className="h-full w-full object-cover" /> : <Sparkles className="h-5 w-5" />}
+              {business.logo_url ? <Image src={business.logo_url} alt="" width={40} height={40} unoptimized={!isNextImageOptimizableUrl(business.logo_url)} className="h-full w-full object-cover" /> : <Sparkles className="h-5 w-5" />}
             </div>
             <div>
               <h1 className="text-lg font-semibold sm:text-xl">{business.name}</h1>
@@ -314,9 +316,12 @@ export function PublicBookingFlow({
                     }`}
                   >
                     {member.avatar_url ? (
-                      <img
+                      <Image
                         src={member.avatar_url}
                         alt={member.display_name}
+                        width={40}
+                        height={40}
+                        unoptimized={!isNextImageOptimizableUrl(member.avatar_url)}
                         className="h-10 w-10 shrink-0 rounded-full object-cover"
                       />
                     ) : (
