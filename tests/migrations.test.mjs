@@ -5,13 +5,15 @@ import path from "node:path";
 
 const migrationsDir = path.resolve("supabase/migrations");
 
-test("all three SQL migrations exist and preserve additive structure", () => {
+test("all SQL migrations exist and preserve additive structure", () => {
   const files = fs.readdirSync(migrationsDir).sort();
   assert.deepEqual(files, [
     "0001_initial_schema.sql",
     "0002_subscriptions.sql",
     "0003_beauty_salon.sql",
     "0004_atomic_crud_rpcs.sql",
+    "0005_customer_portal_and_private_messaging.sql",
+    "0006_customer_conversation_staff_fk_cleanup.sql",
   ]);
 });
 
@@ -83,4 +85,19 @@ test("0004_atomic_crud_rpcs.sql revokes PUBLIC and anon before granting EXECUTE 
     assert.ok(grantMatch, `Missing GRANT for ${fn}`);
     assert.ok(revokeMatch.index < grantMatch.index, `REVOKE must precede GRANT for ${fn}`);
   }
+});
+
+
+test("0005 customer portal migration keeps customer credentials and messages private", () => {
+  const sql = fs.readFileSync(path.join(migrationsDir, "0005_customer_portal_and_private_messaging.sql"), "utf8");
+  assert.match(sql, /CREATE TABLE IF NOT EXISTS public\.customer_portal_tokens/);
+  assert.match(sql, /CREATE TABLE IF NOT EXISTS public\.customer_conversations/);
+  assert.match(sql, /CREATE TABLE IF NOT EXISTS public\.customer_messages/);
+  assert.match(sql, /REVOKE ALL ON public\.customer_messages FROM anon, authenticated/);
+  assert.match(sql, /security_invoker = true, security_barrier = true/);
+});
+
+test("0006 only clears assigned_staff_id when staff is deleted", () => {
+  const sql = fs.readFileSync(path.join(migrationsDir, "0006_customer_conversation_staff_fk_cleanup.sql"), "utf8");
+  assert.match(sql, /ON DELETE SET NULL \(assigned_staff_id\)/);
 });
