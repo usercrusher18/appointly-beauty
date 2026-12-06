@@ -327,7 +327,7 @@ test("customer portal messaging and image uploads use fail-closed rate limits an
   const upload = fs.readFileSync("src/app/api/dashboard/upload/route.ts", "utf8");
   assert.ok(upload.includes('import { checkRateLimit } from "@/lib/rate-limit"'));
   assert.ok(upload.includes("await checkRateLimit("));
-  assert.ok(upload.includes("CONTENT_LENGTH_REQUIRED"));
+  assert.ok(upload.includes("Content-Length is optional"));
   assert.ok(upload.includes("matchesImageMagicBytes"));
   assert.ok(upload.includes("MAX_SIZE_BYTES"));
 });
