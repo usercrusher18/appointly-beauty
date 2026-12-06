@@ -24,6 +24,7 @@ export const az = {
     minutes: "dəq",
     noData: "Məlumat tapılmadı",
     errorGeneric: "Xəta baş verdi. Zəhmət olmasa yenidən cəhd edin.",
+    retry: "Yenidən cəhd et",
     savedSuccess: "Dəyişikliklər yadda saxlanıldı.",
     lightMode: "İşıqlı rejim",
     darkMode: "Qaranlıq rejim",
