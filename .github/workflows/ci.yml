@@ -1,5 +1,8 @@
 name: Appointly CI
 
+permissions:
+  contents: read
+
 on:
   push:
     branches: ["main", "feat/exact-minute-booking"]
