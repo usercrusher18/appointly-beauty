@@ -62,7 +62,7 @@ export async function PATCH(request: NextRequest) {
   const patch = parsed.data;
   if (
     patch.email_reminders_enabled === true
-    && (!process.env.CRON_SECRET || !process.env.RESEND_API_KEY || !process.env.RESEND_FROM_EMAIL)
+    && (!process.env.CRON_SECRET || !process.env.RESEND_API_KEY || !process.env.RESEND_FROM_EMAIL || process.env.EMAIL_REMINDERS_SCHEDULER_ENABLED !== "true")
   ) {
     return NextResponse.json(
       { error: "EMAIL_REMINDERS_NOT_CONFIGURED" },
