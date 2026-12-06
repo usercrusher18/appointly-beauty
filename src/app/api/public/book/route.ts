@@ -18,6 +18,7 @@ const KNOWN_BOOKING_ERRORS = new Set([
   "LEAD_TIME_VIOLATION",
   "MAX_ADVANCE_DAYS_EXCEEDED",
   "CROSS_MIDNIGHT_NOT_SUPPORTED",
+  "IDEMPOTENCY_KEY_REUSED",
 ]);
 
 export async function POST(request: NextRequest) {
@@ -83,7 +84,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "VALIDATION" }, { status: 400 });
   }
 
-  const { data, error } = await admin.rpc("create_public_booking", {
+  const { data, error } = await admin.rpc("create_public_booking_idempotent", {
+    p_idempotency_key: parsed.data.idempotency_key,
     p_business_slug: parsed.data.business_slug,
     p_service_id: parsed.data.service_id,
     p_staff_id: parsed.data.staff_id,
@@ -104,7 +106,7 @@ export async function POST(request: NextRequest) {
           ? 400
           : knownCode === "BUSINESS_NOT_FOUND" || knownCode === "SERVICE_NOT_FOUND"
           ? 404
-          : 409;
+           : 409;
       return NextResponse.json({ error: knownCode }, { status });
     }
     return NextResponse.json({ error: "SERVER_ERROR" }, { status: 500 });
