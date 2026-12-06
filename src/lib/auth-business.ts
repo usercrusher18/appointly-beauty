@@ -1,3 +1,5 @@
+import "server-only";
+
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { Business } from "@/types/database";
 
@@ -13,7 +15,7 @@ export async function getAuthenticatedBusiness(): Promise<{
 
   if (!user) return null;
 
-  const { data: business } = await supabase
+  const { data: business, error: businessError } = await supabase
     .from("businesses")
     .select("*")
     .eq("owner_id", user.id)
@@ -21,6 +23,7 @@ export async function getAuthenticatedBusiness(): Promise<{
     .limit(1)
     .maybeSingle();
 
+  if (businessError) throw new Error("BUSINESS_LOOKUP_FAILED");
   if (!business) return null;
 
   return {
