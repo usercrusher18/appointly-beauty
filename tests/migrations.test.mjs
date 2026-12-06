@@ -273,3 +273,11 @@ test("0021 relocates btree_gist from public to extensions without rebuilding con
   assert.match(sql, /n\.nspname = 'public'/);
   assert.match(sql, /CREATE SCHEMA IF NOT EXISTS extensions/);
 });
+
+
+test("0022 optimizes owner RLS predicates by evaluating auth.uid() once per statement", () => {
+  const sql = fs.readFileSync(path.join(migrationsDir, "0022_optimize_owner_rls_policies.sql"), "utf8");
+  assert.equal((sql.match(/ALTER POLICY/g) || []).length, 14);
+  assert.ok(sql.includes("(SELECT auth.uid())"));
+  assert.ok(!/auth\.uid\(\)(?!\s*\))/.test(sql.replaceAll("(SELECT auth.uid())", "")));
+});
