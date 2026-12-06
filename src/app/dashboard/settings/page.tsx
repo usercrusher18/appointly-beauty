@@ -16,68 +16,89 @@ export default function SettingsPage() {
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
+  const fetchSettingsData = useCallback(async () => {
+    const response = await fetch("/api/dashboard/business-settings", { cache: "no-store" });
+    const json = await response.json().catch(() => ({}));
+    if (!response.ok || !json.business) throw new Error("SETTINGS_LOAD_FAILED");
+    const biz = json.business as Business;
+
+    const now = new Date();
+    const monthParts = Object.fromEntries(
+      new Intl.DateTimeFormat("en-US", {
+        timeZone: biz.timezone,
+        year: "numeric",
+        month: "2-digit",
+      }).formatToParts(now).map((part) => [part.type, part.value])
+    );
+    const year = Number(monthParts.year);
+    const month = Number(monthParts.month);
+    const monthStartDate = `${year}-${String(month).padStart(2, "0")}-01`;
+    const nextMonthDate = month === 12
+      ? `${year + 1}-01-01`
+      : `${year}-${String(month + 1).padStart(2, "0")}-01`;
+    const monthStart = new Date(localDateTimeToUtcMs(monthStartDate, 0, biz.timezone)).toISOString();
+    const nextMonthStart = new Date(localDateTimeToUtcMs(nextMonthDate, 0, biz.timezone)).toISOString();
+
+    const supabase = createClient();
+    const [{ data: sub, error: subError }, { count, error: countError }] = await Promise.all([
+      supabase.from("business_subscriptions")
+        .select("plan_id, status, current_period_start, current_period_end")
+        .eq("business_id", biz.id)
+        .maybeSingle(),
+      supabase.from("appointments")
+        .select("id", { count: "exact", head: true })
+        .eq("business_id", biz.id)
+        .neq("status", "cancelled")
+        .gte("start_at", monthStart)
+        .lt("start_at", nextMonthStart),
+    ]);
+
+    if (subError || countError) throw new Error("USAGE_LOAD_FAILED");
+    const subscriptionIsCurrent = Boolean(
+      sub
+      && sub.status === "active"
+      && sub.current_period_start
+      && sub.current_period_end
+      && new Date(sub.current_period_start).getTime() <= now.getTime()
+      && now.getTime() < new Date(sub.current_period_end).getTime()
+    );
+
+    return {
+      business: biz,
+      planId: subscriptionIsCurrent ? sub!.plan_id : "free",
+      monthlyCount: count ?? 0,
+    };
+  }, []);
+
+  const applySettingsData = useCallback((result: Awaited<ReturnType<typeof fetchSettingsData>>) => {
+    setBusiness(result.business);
+    setPlanId(result.planId);
+    setMonthlyCount(result.monthlyCount);
+  }, []);
+
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch("/api/dashboard/business-settings", { cache: "no-store" });
-      const json = await response.json().catch(() => ({}));
-      if (!response.ok || !json.business) throw new Error("SETTINGS_LOAD_FAILED");
-      const biz = json.business as Business;
-      setBusiness(biz);
-
-      const now = new Date();
-      const monthParts = Object.fromEntries(
-        new Intl.DateTimeFormat("en-US", {
-          timeZone: biz.timezone,
-          year: "numeric",
-          month: "2-digit",
-        }).formatToParts(now).map((part) => [part.type, part.value])
-      );
-      const year = Number(monthParts.year);
-      const month = Number(monthParts.month);
-      const monthStartDate = `${year}-${String(month).padStart(2, "0")}-01`;
-      const nextMonthDate = month === 12
-        ? `${year + 1}-01-01`
-        : `${year}-${String(month + 1).padStart(2, "0")}-01`;
-      const monthStart = new Date(localDateTimeToUtcMs(monthStartDate, 0, biz.timezone)).toISOString();
-      const nextMonthStart = new Date(localDateTimeToUtcMs(nextMonthDate, 0, biz.timezone)).toISOString();
-
-      const supabase = createClient();
-      const [{ data: sub, error: subError }, { count, error: countError }] = await Promise.all([
-        supabase.from("business_subscriptions")
-          .select("plan_id, status, current_period_start, current_period_end")
-          .eq("business_id", biz.id)
-          .maybeSingle(),
-        supabase.from("appointments")
-          .select("id", { count: "exact", head: true })
-          .eq("business_id", biz.id)
-          .neq("status", "cancelled")
-          .gte("start_at", monthStart)
-          .lt("start_at", nextMonthStart),
-      ]);
-
-      if (subError || countError) throw new Error("USAGE_LOAD_FAILED");
-      const subscriptionIsCurrent = Boolean(
-        sub
-        && sub.status === "active"
-        && sub.current_period_start
-        && sub.current_period_end
-        && new Date(sub.current_period_start).getTime() <= now.getTime()
-        && now.getTime() < new Date(sub.current_period_end).getTime()
-      );
-      setPlanId(subscriptionIsCurrent ? sub!.plan_id : "free");
-      setMonthlyCount(count ?? 0);
+      applySettingsData(await fetchSettingsData());
     } catch {
       setError(t.common.errorGeneric);
     } finally {
       setLoading(false);
     }
-  }, [t.common.errorGeneric]);
+  }, [applySettingsData, fetchSettingsData, t.common.errorGeneric]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    let active = true;
+    void fetchSettingsData().then((result) => {
+      if (active) applySettingsData(result);
+    }).catch(() => {
+      if (active) setError(t.common.errorGeneric);
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
+  }, [applySettingsData, fetchSettingsData, t.common.errorGeneric]);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
