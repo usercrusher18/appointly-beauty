@@ -60,7 +60,7 @@ export default function AppearancePage() {
       setLoading(false);
     });
     return () => { active = false; };
-  }, [fetchSettings]);
+  }, [fetchSettings, az]);
 
   const update = <K extends keyof Settings>(key: K, value: Settings[K]) => {
     setSettings((current) => current ? { ...current, [key]: value } : current);
