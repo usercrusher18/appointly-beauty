@@ -30,6 +30,7 @@ test("all SQL migrations exist and preserve additive structure", () => {
     "0020_atomic_business_onboarding.sql",
     "0021_move_btree_gist_to_extensions.sql",
     "0022_optimize_owner_rls_policies.sql",
+    "0023_idempotent_public_booking.sql",
   ]);
 });
 
@@ -282,4 +283,16 @@ test("0022 optimizes owner RLS predicates by evaluating auth.uid() once per stat
   assert.ok(sql.includes("(SELECT auth.uid())"));
   const executableSql = sql.split("\n").filter((line) => !line.trim().startsWith("--")).join("\n");
   assert.ok(!executableSql.replaceAll("(SELECT auth.uid())", "").includes("auth.uid()"));
+});
+
+
+test("0023 makes booking retries atomic and limits execution to the service role", () => {
+  const sql = fs.readFileSync(path.join(migrationsDir, "0023_idempotent_public_booking.sql"), "utf8");
+  assert.match(sql, /CREATE TABLE IF NOT EXISTS public\.public_booking_idempotency/);
+  assert.match(sql, /pg_advisory_xact_lock/);
+  assert.match(sql, /IDEMPOTENCY_KEY_REUSED/);
+  assert.match(sql, /payload_hash/);
+  assert.match(sql, /public\.create_public_booking\(/);
+  assert.match(sql, /REVOKE ALL ON FUNCTION public\.create_public_booking_idempotent/);
+  assert.match(sql, /TO service_role/);
 });
