@@ -28,14 +28,9 @@ export default function CustomerAppointmentsPage() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const fromUrl = params.get("token") || "";
-    const saved = fromUrl || window.sessionStorage.getItem("appointly_customer_token") || "";
-    if (saved) {
-      window.sessionStorage.setItem("appointly_customer_token", saved);
+    if (fromUrl) {
       window.history.replaceState({}, "", window.location.pathname);
-      setToken(saved);
-    } else {
-      setError("Bu səhifəyə daxil olmaq üçün randevu təsdiqində verilən şəxsi keçid lazımdır.");
-      setLoading(false);
+      setToken(fromUrl);
     }
   }, []);
 
@@ -43,7 +38,7 @@ export default function CustomerAppointmentsPage() {
     if (!token) return;
     try {
       const res = await fetch("/api/customer/portal", {
-        headers: { Authorization: `Bearer ${token}` },
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
         cache: "no-store",
       });
       const json = await res.json();
@@ -61,7 +56,6 @@ export default function CustomerAppointmentsPage() {
   }, [token]);
 
   useEffect(() => {
-    if (!token) return;
     load();
     const timer = window.setInterval(load, 7000);
     return () => window.clearInterval(timer);
