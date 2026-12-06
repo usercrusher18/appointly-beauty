@@ -132,3 +132,15 @@ test("public booking response does not expose service price or internal customer
   assert.ok(!response.includes("price_minor"));
   assert.ok(!response.includes("customer_id"));
 });
+
+test("staff chat API scopes every conversation to the authenticated assigned staff member", () => {
+  const route = fs.readFileSync("src/app/api/staff-portal/messages/route.ts", "utf8");
+  const helper = fs.readFileSync("src/lib/auth-staff.ts", "utf8");
+  const invite = fs.readFileSync("src/app/api/dashboard/staff/invite/route.ts", "utf8");
+  assert.ok(route.includes("getAuthenticatedStaff()"));
+  assert.ok(route.includes('eq("assigned_staff_id", ctx.staff.id)'));
+  assert.ok(route.includes('sender_role: "staff"'));
+  assert.ok(helper.includes('eq("auth_user_id", user.id)'));
+  assert.ok(invite.includes("inviteUserByEmail"));
+  assert.ok(invite.includes("getAuthenticatedBusiness()"));
+});
