@@ -10,8 +10,12 @@ export async function POST(request: NextRequest) {
   const ctx = await getAuthenticatedBusiness();
   if (!ctx) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
 
-  if (!checkRateLimit(`staff-invite:${ctx.userId}`, 10, 60 * 60_000)) {
-    return NextResponse.json({ error: "RATE_LIMITED" }, { status: 429 });
+  const rateLimit = await checkRateLimit(`staff-invite:${ctx.userId}`, 10, 60 * 60_000);
+  if (rateLimit === "limited") {
+    return NextResponse.json({ error: "RATE_LIMITED" }, { status: 429, headers: { "Retry-After": "3600", "Cache-Control": "no-store" } });
+  }
+  if (rateLimit === "unavailable") {
+    return NextResponse.json({ error: "SERVICE_TEMPORARILY_UNAVAILABLE" }, { status: 503, headers: { "Retry-After": "60", "Cache-Control": "no-store" } });
   }
   const body = await request.json().catch(() => null);
   const parsed = schema.safeParse(body);
