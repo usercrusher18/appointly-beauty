@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { getAuthenticatedBusiness } from "@/lib/auth-business";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export async function GET() {
   const ctx = await getAuthenticatedBusiness();
@@ -30,6 +31,9 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   const ctx = await getAuthenticatedBusiness();
   if (!ctx) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+  if (!(await checkRateLimit(`dashboard-message:${ctx.business.id}:${ctx.userId}`, 30, 60_000))) {
+    return NextResponse.json({ error: "RATE_LIMITED" }, { status: 429 });
+  }
   let body: unknown;
   try { body = await request.json(); } catch {
     return NextResponse.json({ error: "VALIDATION" }, { status: 400 });
