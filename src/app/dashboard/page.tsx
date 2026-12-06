@@ -40,9 +40,8 @@ export default async function DashboardOverviewPage() {
     : `${year}-${String(month + 1).padStart(2, "0")}-01`;
   const monthStart = new Date(localDateTimeToUtcMs(monthStartDate, 0, business.timezone));
   const nextMonthStart = new Date(localDateTimeToUtcMs(nextMonthDate, 0, business.timezone));
-  const todayStart = new Date(localDateTimeToUtcMs(todayDate, 0, business.timezone));
-  const todayEnd = new Date(localDateTimeToUtcMs(tomorrowDate, 0, business.timezone));
-  const weekStart = new Date(localDateTimeToUtcMs(weekStartDate, 0, business.timezone));
+  const rangeStartDate = weekStartDate < monthStartDate ? weekStartDate : monthStartDate;
+  const rangeStart = new Date(localDateTimeToUtcMs(rangeStartDate, 0, business.timezone));
 
   const [
     { data: appointments, error: appointmentsError },
@@ -53,7 +52,7 @@ export default async function DashboardOverviewPage() {
       .from("appointments")
       .select("id, start_at, status, price_minor, service:services(name), customer:customers(full_name), staff:staff(display_name)")
       .eq("business_id", business.id)
-      .gte("start_at", monthStart.toISOString())
+      .gte("start_at", rangeStart.toISOString())
       .order("start_at", { ascending: false }),
     supabase
       .from("customers")
@@ -101,7 +100,7 @@ export default async function DashboardOverviewPage() {
 
   // Weekly overview counts (last 7 days)
   const weeklyDays = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(weekStart);
+    const d = new Date(weekStartCalendarDate);
     d.setUTCDate(d.getUTCDate() + i);
     const key = d.toISOString().slice(0, 10);
     const count = list.filter((a) =>
