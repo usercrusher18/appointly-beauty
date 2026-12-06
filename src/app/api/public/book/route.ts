@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { createCustomerAccessToken } from "@/lib/customer-portal";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { publicBookingSchema } from "@/lib/validation";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -64,5 +65,43 @@ export async function POST(request: NextRequest) {
   }
 
   const created = Array.isArray(data) ? data[0] : data;
-  return NextResponse.json({ booking: created }, { status: 201 });
+  if (!created?.appointment_id) {
+    return NextResponse.json({ error: "SERVER_ERROR" }, { status: 500 });
+  }
+
+  const { data: appointment, error: appointmentError } = await admin
+    .from("appointments")
+    .select("business_id, customer_id, staff_id")
+    .eq("id", created.appointment_id)
+    .maybeSingle();
+  if (appointmentError || !appointment) {
+    return NextResponse.json({ error: "SERVER_ERROR" }, { status: 500 });
+  }
+
+  const { token, tokenHash } = createCustomerAccessToken();
+  const expiresAt = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString();
+  const { error: tokenError } = await admin.from("customer_portal_tokens").insert({
+    token_hash: tokenHash,
+    business_id: appointment.business_id,
+    customer_id: appointment.customer_id,
+    expires_at: expiresAt,
+  });
+  if (tokenError) {
+    return NextResponse.json({ error: "SERVER_ERROR" }, { status: 500 });
+  }
+
+  const { error: conversationError } = await admin
+    .from("customer_conversations")
+    .upsert({
+      business_id: appointment.business_id,
+      customer_id: appointment.customer_id,
+      assigned_staff_id: appointment.staff_id,
+      last_message_at: new Date().toISOString(),
+    }, { onConflict: "business_id,customer_id" });
+  if (conversationError) {
+    // The booking and access token remain valid; the conversation is created on first message.
+    console.error("[PUBLIC BOOKING] Conversation initialization failed:", conversationError.message);
+  }
+
+  return NextResponse.json({ booking: created, access_token: token }, { status: 201 });
 }
