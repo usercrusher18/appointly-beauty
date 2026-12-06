@@ -36,6 +36,7 @@ test("all SQL migrations exist and preserve additive structure", () => {
     "0026_scope_owner_rls_policies_to_authenticated.sql",
     "0027_move_public_booking_predicate_out_of_exposed_schema.sql",
     "0028_remove_temporary_public_booking_anon_access.sql",
+    "0028_remove_temporary_public_booking_anon_access.sql",
   ]);
 });
 
