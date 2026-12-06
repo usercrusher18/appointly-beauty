@@ -31,7 +31,7 @@ export function DashboardShell({
   business: Business;
   children: React.ReactNode;
 }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -44,7 +44,7 @@ export function DashboardShell({
     { href: "/dashboard/services", label: t.dashboard.services, icon: Scissors },
     { href: "/dashboard/customers", label: t.dashboard.customers, icon: Users },
     { href: "/dashboard/messages", label: t.dashboard.messages, icon: Users },
-    { href: "/dashboard/appearance", label: "Görünüş və rezervasiya", icon: Palette },
+    { href: "/dashboard/appearance", label: lang === "az" ? "Görünüş və rezervasiya" : "Appearance & booking", icon: Palette },
     { href: "/dashboard/settings", label: t.dashboard.settings, icon: Settings },
   ];
 
