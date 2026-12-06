@@ -2,6 +2,7 @@ import { readJsonBody } from "@/lib/http";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getAuthenticatedBusiness } from "@/lib/auth-business";
+import { salonAssetUrlSchema } from "@/lib/validation";
 
 const settingsSchema = z.object({
   name: z.string().trim().min(2).max(120).optional(),
@@ -9,8 +10,8 @@ const settingsSchema = z.object({
   phone: z.string().trim().max(40).nullable().optional(),
   email: z.string().trim().email().nullable().optional(),
   address: z.string().trim().max(240).nullable().optional(),
-  logo_url: z.string().url().max(2048).nullable().optional(),
-  cover_image_url: z.string().url().max(2048).nullable().optional(),
+  logo_url: salonAssetUrlSchema.nullable().optional(),
+  cover_image_url: salonAssetUrlSchema.nullable().optional(),
   brand_primary_color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
   booking_notice: z.string().trim().max(500).nullable().optional(),
   cancellation_policy: z.string().trim().max(1000).nullable().optional(),
