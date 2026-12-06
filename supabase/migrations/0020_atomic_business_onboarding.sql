@@ -23,13 +23,18 @@ BEGIN
 
   IF length(trim(COALESCE(p_name, ''))) < 2
      OR length(trim(COALESCE(p_name, ''))) > 120
+     OR p_slug IS NULL
      OR trim(COALESCE(p_slug, '')) !~ '^[a-z0-9]+(-[a-z0-9]+)*$'
      OR length(trim(p_slug)) > 100
      OR (p_phone IS NOT NULL AND length(trim(p_phone)) > 40)
+     OR p_category IS NULL
      OR p_category NOT IN ('beauty_salon', 'barbershop', 'nail_studio', 'makeup_studio', 'lash_brow_studio', 'clinic', 'fitness', 'restaurant', 'other')
+     OR p_default_language IS NULL
      OR p_default_language NOT IN ('az', 'en') THEN
     RAISE EXCEPTION 'VALIDATION';
   END IF;
+
+  PERFORM pg_advisory_xact_lock(hashtextextended(auth.uid()::TEXT, 0));
 
   IF EXISTS (
     SELECT 1 FROM public.businesses b WHERE b.owner_id = auth.uid()
@@ -63,7 +68,7 @@ BEGIN
     '19:00'::TIME,
     CASE WHEN weekday <> 0 THEN '13:00'::TIME ELSE NULL END,
     CASE WHEN weekday <> 0 THEN '14:00'::TIME ELSE NULL END
-  FROM generate_series(0, 6) AS weekday;
+  FROM generate_series(0, 6) AS d(weekday);
 
   INSERT INTO public.business_subscriptions (
     business_id, plan_id, status
