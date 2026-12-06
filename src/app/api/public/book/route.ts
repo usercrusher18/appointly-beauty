@@ -116,8 +116,20 @@ export async function POST(request: NextRequest) {
     .select("business_id, customer_id, staff_id")
     .eq("id", created.appointment_id)
     .maybeSingle();
+  const booking = {
+    appointment_id: created.appointment_id,
+    assigned_staff_id: created.assigned_staff_id,
+    start_at: created.start_at,
+    end_at: created.end_at,
+    status: created.status,
+  };
+
+  // The booking RPC has already committed. A secondary chat lookup failure
+  // must not turn a successful booking into a 500 response: clients may retry
+  // and customers could otherwise believe their appointment was not created.
   if (appointmentError || !appointment) {
-    return NextResponse.json({ error: "SERVER_ERROR" }, { status: 500 });
+    console.error("[PUBLIC BOOKING] Appointment follow-up lookup failed:", appointmentError?.message || "NOT_FOUND");
+    return NextResponse.json({ booking }, { status: 201, headers: { "Cache-Control": "no-store" } });
   }
 
 
@@ -133,13 +145,5 @@ export async function POST(request: NextRequest) {
     console.error("[PUBLIC BOOKING] Conversation initialization failed:", conversationError.message);
   }
 
-  return NextResponse.json({
-    booking: {
-      appointment_id: created.appointment_id,
-      assigned_staff_id: created.assigned_staff_id,
-      start_at: created.start_at,
-      end_at: created.end_at,
-      status: created.status,
-    },
-  }, { status: 201 });
+  return NextResponse.json({ booking }, { status: 201, headers: { "Cache-Control": "no-store" } });
 }
