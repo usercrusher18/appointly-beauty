@@ -58,7 +58,7 @@ export function minutesToTime(totalMinutes) {
  * @returns {number}
  */
 export function localDateTimeToUtcMs(dateStr, minutesFromMidnight, timeZone = "Asia/Baku") {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(dateStr)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)
     || !Number.isInteger(minutesFromMidnight)
     || minutesFromMidnight < 0
     || minutesFromMidnight >= 24 * 60) {
