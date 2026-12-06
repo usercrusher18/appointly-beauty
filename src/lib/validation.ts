@@ -4,16 +4,16 @@ export const workingHourSchema = z
   .object({
     weekday: z.number().int().min(0).max(6),
     is_open: z.boolean(),
-    open_time: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/),
-    close_time: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/),
+    open_time: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/),
+    close_time: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/),
     break_start: z
       .string()
-      .regex(/^\d{2}:\d{2}(:\d{2})?$/)
+      .regex(/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/)
       .nullable()
       .optional(),
     break_end: z
       .string()
-      .regex(/^\d{2}:\d{2}(:\d{2})?$/)
+      .regex(/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/)
       .nullable()
       .optional(),
   })
@@ -65,7 +65,10 @@ export const publicBookingSchema = z.object({
   business_slug: z.string().trim().min(2).max(100),
   service_id: z.string().uuid(),
   staff_id: z.string().uuid().nullable(),
-  start_at: z.string().datetime(),
+  start_at: z.string().datetime().refine((value) => {
+    const instant = new Date(value);
+    return instant.getUTCSeconds() === 0 && instant.getUTCMilliseconds() === 0;
+  }, { message: "Booking time must be minute-precision" }),
   customer_name: z.string().trim().min(2).max(120),
   customer_phone: z.string().trim().min(6).max(32),
   notes: z.string().trim().max(500).nullable().optional(),
