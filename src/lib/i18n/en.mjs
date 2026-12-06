@@ -170,6 +170,7 @@ export const en = {
     createSuccess: "Appointment created successfully.",
     updateSuccess: "Appointment updated.",
     conflictError: "This specialist already has an active appointment at the selected time.",
+    bookingLimitReached: "This salon has reached its appointment limit for the current month. Check the plan.",
   },
   staff: {
     title: "Staff",
@@ -201,6 +202,7 @@ export const en = {
     inviteSent: "Invitation email sent.",
     inviteEmailRequired: "Add an email address for this staff member first",
     inviteFailed: "Invitation failed. Check the email service and address.",
+    staffLimitReached: "Your current plan has reached its active staff limit. Upgrade the plan or deactivate an existing staff member.",
   },
   services: {
     title: "Services",
@@ -279,6 +281,7 @@ export const en = {
       MAX_ADVANCE_DAYS_EXCEEDED: "Selected date exceeds the maximum advance booking window.",
       CONFLICT: "This time slot was just booked. Please choose another time.",
       RATE_LIMITED: "Too many requests. Please try again in a moment.",
+      SERVICE_TEMPORARILY_UNAVAILABLE: "Booking is temporarily unavailable. Please try again shortly.",
       VALIDATION: "Please fill in all required fields accurately.",
     },
   },
