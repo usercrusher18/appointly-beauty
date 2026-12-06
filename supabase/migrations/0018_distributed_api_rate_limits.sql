@@ -64,6 +64,21 @@ BEGIN
       END
   RETURNING request_count INTO v_count;
 
+  -- Opportunistically remove expired keys so the shared counter table
+  -- remains bounded without requiring a separate scheduler.
+  IF random() < 0.01 THEN
+    WITH expired AS (
+      SELECT key_hash
+      FROM public.api_rate_limit_buckets
+      WHERE expires_at <= v_now
+      ORDER BY expires_at
+      LIMIT 500
+    )
+    DELETE FROM public.api_rate_limit_buckets b
+    USING expired e
+    WHERE b.key_hash = e.key_hash;
+  END IF;
+
   RETURN v_count <= p_max_requests;
 END;
 $$;
