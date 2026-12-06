@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Plus, XCircle } from "lucide-react";
+import { CheckCircle2, Download, Plus, UserX, XCircle } from "lucide-react";
+import { getLocalDateString, localDateTimeToUtcMs } from "@/lib/booking/availability";
+import { csvCell } from "@/lib/csv";
 import { useLanguage } from "@/components/LanguageProvider";
 import { formatMinorCurrency } from "@/lib/currency";
 import type { Service, Staff } from "@/types/database";
@@ -22,7 +24,8 @@ interface AppointmentRow {
 export default function AppointmentsPage() {
   const { t, lang } = useLanguage();
   const [viewMode, setViewMode] = useState<"day" | "week" | "list">("day");
-  const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [selectedDate, setSelectedDate] = useState(() => getLocalDateString(new Date(), "Asia/Baku"));
+  const [businessTimezone, setBusinessTimezone] = useState("Asia/Baku");
   const [staffFilter, setStaffFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [appointments, setAppointments] = useState<AppointmentRow[]>([]);
@@ -36,7 +39,7 @@ export default function AppointmentsPage() {
   const [staffId, setStaffId] = useState("");
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
-  const [dateTimeLocal, setDateTimeLocal] = useState(() => `${new Date().toISOString().slice(0, 10)}T10:00`);
+  const [dateTimeLocal, setDateTimeLocal] = useState(() => `${getLocalDateString(new Date(), "Asia/Baku")}T10:00`);
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -82,14 +85,14 @@ export default function AppointmentsPage() {
 
   const visibleAppointments = useMemo(() => {
     if (viewMode === "day") {
-      return appointments.filter((a) => a.start_at.slice(0, 10) === selectedDate);
+      return appointments.filter((a) => getLocalDateString(new Date(a.start_at), businessTimezone) === selectedDate);
     }
     if (viewMode === "week") {
       const set = new Set(weekDates);
-      return appointments.filter((a) => set.has(a.start_at.slice(0, 10)));
+      return appointments.filter((a) => set.has(getLocalDateString(new Date(a.start_at), businessTimezone)));
     }
     return appointments;
-  }, [appointments, selectedDate, viewMode, weekDates]);
+  }, [appointments, businessTimezone, selectedDate, viewMode, weekDates]);
 
   const updateStatus = async (id: string, status: "completed" | "cancelled") => {
     await fetch("/api/dashboard/appointments", {
@@ -114,7 +117,11 @@ export default function AppointmentsPage() {
         staff_id: staffId || null,
         customer_name: customerName,
         customer_phone: customerPhone,
-        start_at: new Date(dateTimeLocal).toISOString(),
+        start_at: (() => {
+          const [date, time] = dateTimeLocal.split("T");
+          const [hours, minutes] = time.split(":").map(Number);
+          return new Date(localDateTimeToUtcMs(date, hours * 60 + minutes, businessTimezone)).toISOString();
+        })(),
         notes: notes || null,
       }),
     });
@@ -221,7 +228,7 @@ export default function AppointmentsPage() {
           <option value="all">{t.common.all}</option>
           <option value="confirmed">{t.appointments.statusConfirmed}</option>
           <option value="completed">{t.appointments.statusCompleted}</option>
-          <option value="cancelled">{t.appointments.statusCancelled}</option>
+          <option value="cancelled">{t.appointments.statusCancelled}</option>\n          <option value="no_show">{t.appointments.statusNoShow}</option>
         </select>
       </div>
 
