@@ -34,6 +34,7 @@ export function PublicBookingFlow({
   const [selectedSlot, setSelectedSlot] = useState<AvailabilitySlot | null>(null);
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
+  const [customerEmail, setCustomerEmail] = useState("");
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -131,6 +132,7 @@ export function PublicBookingFlow({
         start_at: selectedSlot.startAtIso,
         customer_name: customerName,
         customer_phone: customerPhone,
+        customer_email: customerEmail.trim() || null,
         notes: notes || null,
       }),
     });
@@ -392,6 +394,12 @@ export function PublicBookingFlow({
                   className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] px-3.5 py-2.5 text-sm outline-none focus:border-[var(--accent-primary)]"
                 />
               </div>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">{lang === "az" ? "E-poçt (istəyə bağlı)" : "Email (optional)"}</label>
+              <input type="email" autoComplete="email" value={customerEmail} onChange={(e) => setCustomerEmail(e.target.value)} maxLength={254} placeholder="name@example.com" className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] px-3.5 py-2.5 text-sm outline-none focus:border-[var(--accent-primary)]" />
+              <p className="mt-1 text-xs text-[var(--text-secondary)]">{lang === "az" ? "E-poçt yalnız rezervasiya məlumatları və salon xatırlatmaları üçün istifadə olunur." : "Used only for booking information and salon reminders."}</p>
             </div>
 
             {business.allow_customer_notes && <div>
