@@ -392,3 +392,12 @@ test("salon booking notices and cancellation policies configured by owners are s
   assert.ok(flow.includes("business.cancellation_policy"));
   assert.ok(flow.includes("Cancellation & late policy"));
 });
+
+
+test("public booking form locks selection and blocks duplicate submissions while a booking is in flight", () => {
+  const flow = fs.readFileSync("src/components/PublicBookingFlow.tsx", "utf8");
+  assert.ok(flow.includes("const submittingRef = useRef(false)"));
+  assert.ok(flow.includes("submittingRef.current || !selectedService || !selectedSlot"));
+  assert.ok(flow.includes("submittingRef.current = false"));
+  assert.ok(flow.includes("disabled={submitting}"));
+});
