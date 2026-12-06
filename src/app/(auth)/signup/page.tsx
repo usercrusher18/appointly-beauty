@@ -15,29 +15,36 @@ export default function SignupPage() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [sent, setSent] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
     setLoading(true);
     setError(null);
-    const supabase = createClient();
-    const { data, error: authError } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: { full_name: fullName, preferred_language: lang },
-      },
-    });
-    setLoading(false);
-    if (authError) {
-      setError(authError.message);
-      return;
-    }
-    if (data.session) {
-      router.push("/onboarding");
-      router.refresh();
-    } else {
-      router.push("/login");
+    try {
+      const supabase = createClient();
+      const { data, error: authError } = await supabase.auth.signUp({
+        email: email.trim().toLowerCase(),
+        password,
+        options: {
+          data: { full_name: fullName.trim(), preferred_language: lang },
+        },
+      });
+      if (authError) {
+        setError(authError.message);
+        return;
+      }
+      if (data.session) {
+        router.push("/onboarding");
+        router.refresh();
+      } else {
+        setSent(true);
+      }
+    } catch {
+      setError(t.common.errorGeneric);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -52,7 +59,7 @@ export default function SignupPage() {
         <h1 className="text-2xl font-semibold">{t.auth.signupTitle}</h1>
         <p className="mt-1 text-sm text-[var(--text-secondary)]">{t.auth.signupSubtitle}</p>
 
-        {error && (
+        {sent && (\n          <div role="status" className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-800">\n            {t.auth.signupSuccess}\n          </div>\n        )}\n        {error && (
           <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300">
             {error}
           </div>
