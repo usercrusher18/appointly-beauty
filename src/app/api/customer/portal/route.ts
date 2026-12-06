@@ -56,7 +56,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  const ip = request.headers.get("x-real-ip")?.trim() || "unknown";
   if (!(await checkRateLimit(`portal-message:${ip}`, 20, 60_000))) {
     return NextResponse.json({ error: "RATE_LIMITED" }, { status: 429 });
   }
