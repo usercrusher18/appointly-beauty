@@ -188,7 +188,7 @@ export default function AppointmentsPage() {
               a.notes || "",
             ]);
             const csv = [headers, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n");
-            const blob = new Blob(["\\uFEFF", csv], { type: "text/csv;charset=utf-8" });
+            const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" });
             const url = URL.createObjectURL(blob);
             const anchor = document.createElement("a");
             anchor.href = url;
@@ -275,7 +275,8 @@ export default function AppointmentsPage() {
           <option value="all">{t.common.all}</option>
           <option value="confirmed">{t.appointments.statusConfirmed}</option>
           <option value="completed">{t.appointments.statusCompleted}</option>
-          <option value="cancelled">{t.appointments.statusCancelled}</option>\n          <option value="no_show">{t.appointments.statusNoShow}</option>
+          <option value="cancelled">{t.appointments.statusCancelled}</option>
+          <option value="no_show">{t.appointments.statusNoShow}</option>
         </select>
       </div>
 
