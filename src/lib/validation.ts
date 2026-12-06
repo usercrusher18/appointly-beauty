@@ -68,6 +68,7 @@ export const publicBookingSchema = z.object({
   start_at: z.string().datetime(),
   customer_name: z.string().trim().min(2).max(120),
   customer_phone: z.string().trim().min(6).max(32),
+  customer_email: z.string().trim().email().max(254).nullable().optional().or(z.literal("")),
   notes: z.string().trim().max(500).nullable().optional(),
 });
 
