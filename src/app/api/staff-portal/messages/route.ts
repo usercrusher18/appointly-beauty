@@ -19,11 +19,11 @@ export async function GET() {
     const { data } = await admin.from("customer_messages")
       .select("id, conversation_id, sender_role, body, created_at")
       .in("conversation_id", ids)
-      .order("created_at", { ascending: true })
+      .order("created_at", { ascending: false })
       .limit(500);
-    messages = data || [];
+    messages = (data || []).reverse();
     await admin.from("customer_messages").update({ read_at: new Date().toISOString() })
-      .in("conversation_id", ids).eq("sender_role", "customer").is("read_at", null);
+      .in("id", messages.map((message) => message.id)).eq("sender_role", "customer").is("read_at", null);
   }
   return NextResponse.json({ conversations: conversations || [], messages, staff: ctx.staff.display_name, business: ctx.business.name });
 }
