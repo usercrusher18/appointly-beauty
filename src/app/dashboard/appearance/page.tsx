@@ -123,8 +123,15 @@ export default function AppearancePage() {
       if (!res.ok) throw new Error(json.error || "SAVE_FAILED");
       setSettings(json.business);
       setSuccess(az ? "Salon parametrləri yadda saxlanıldı." : "Salon settings saved.");
-    } catch {
-      setError(az ? "Yadda saxlamaq mümkün olmadı. Məlumatları yoxla." : "Could not save settings. Check your values.");
+    } catch (cause) {
+      if (cause instanceof Error && cause.message === "EMAIL_REMINDERS_NOT_CONFIGURED") {
+        setError(az
+          ? "E-poçt xatırlatmaları hələ hazır deyil. E-poçt xidməti və avtomatik göndəriş konfiqurasiya edilməlidir."
+          : "Email reminders are not ready yet. The email provider and scheduled delivery must be configured.");
+        try { setSettings(await fetchSettings()); } catch { /* Keep the current form state if refresh fails. */ }
+      } else {
+        setError(az ? "Yadda saxlamaq mümkün olmadı. Məlumatları yoxla." : "Could not save settings. Check your values.");
+      }
     } finally {
       setSaving(false);
     }
