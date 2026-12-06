@@ -215,6 +215,8 @@ test("0018 stores shared atomic rate-limit counters and restricts the RPC to ser
   assert.match(sql, /ON CONFLICT \(key_hash\) DO UPDATE/);
   assert.match(sql, /REVOKE ALL ON FUNCTION public\.consume_api_rate_limit/);
   assert.match(sql, /TO service_role/);
+  assert.match(sql, /expires_at <= v_now/);
+  assert.match(sql, /LIMIT 500/);
 });
 
 
