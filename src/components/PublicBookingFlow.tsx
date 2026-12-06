@@ -35,6 +35,7 @@ export function PublicBookingFlow({
     appointment_id: string;
     assigned_staff_id: string | null;
     start_at: string;
+    access_token: string;
   } | null>(null);
 
   const selectedService = useMemo(
@@ -136,7 +137,7 @@ export function PublicBookingFlow({
       return;
     }
 
-    setConfirmation(json.booking);
+    setConfirmation({ ...json.booking, access_token: json.access_token });
     } catch {
       setError(t.common.errorGeneric);
     } finally {
@@ -178,13 +179,20 @@ export function PublicBookingFlow({
             </div>
           </div>
 
+          <a
+            href={"/my-appointments?token=" + encodeURIComponent(confirmation.access_token)}
+            className="mt-6 block w-full rounded-xl border border-[var(--border-subtle)] px-4 py-3 text-sm font-medium text-[var(--accent-primary)] hover:bg-[var(--bg-muted)]"
+          >
+            Randevularım və salonla yazışma
+          </a>
+
           <button
             type="button"
             onClick={() => {
               setConfirmation(null);
               setSelectedSlot(null);
             }}
-            className="mt-6 w-full rounded-xl bg-[var(--accent-primary)] py-2.5 text-sm font-medium text-white hover:bg-[var(--accent-primary-hover)]"
+            className="mt-3 w-full rounded-xl bg-[var(--accent-primary)] py-2.5 text-sm font-medium text-white hover:bg-[var(--accent-primary-hover)]"
           >
             {t.booking.bookAnother}
           </button>
