@@ -76,24 +76,12 @@ export function PublicBookingFlow({
   }, [staff, staffServices, selectedServiceId]);
 
   useEffect(() => {
-    setSelectedStaffId(null);
-    setSelectedSlot(null);
-  }, [selectedServiceId]);
-
-  useEffect(() => {
     if (!selectedServiceId || !selectedDate || !selectedTime) {
-      setLoadingSlots(false);
-      setSlots([]);
-      setSelectedSlot(null);
       return;
     }
     let cancelled = false;
 
     const fetchSlots = async () => {
-      setLoadingSlots(true);
-      setSelectedSlot(null);
-      setSlots([]);
-      setError(null);
       const params = new URLSearchParams({
         slug: business.slug,
         serviceId: selectedServiceId,
@@ -260,7 +248,15 @@ export function PublicBookingFlow({
                 <button
                   key={svc.id}
                   type="button"
-                  onClick={() => setSelectedServiceId(svc.id)}
+                  onClick={() => {
+                    if (selectedServiceId === svc.id) return;
+                    setSelectedServiceId(svc.id);
+                    setSelectedStaffId(null);
+                    setSelectedSlot(null);
+                    setSlots([]);
+                    setError(null);
+                    setLoadingSlots(Boolean(selectedDate && selectedTime));
+                  }}
                   className={`rounded-xl border p-4 text-left transition-colors ${
                     active
                       ? "border-[var(--accent-primary)] bg-[var(--accent-soft)]"
@@ -281,7 +277,14 @@ export function PublicBookingFlow({
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               <button
                 type="button"
-                onClick={() => setSelectedStaffId(null)}
+                onClick={() => {
+                  if (selectedStaffId === null) return;
+                  setSelectedStaffId(null);
+                  setSelectedSlot(null);
+                  setSlots([]);
+                  setError(null);
+                  setLoadingSlots(Boolean(selectedServiceId && selectedDate && selectedTime));
+                }}
                 className={`flex items-center gap-3 rounded-xl border p-3.5 text-left transition-colors ${
                   selectedStaffId === null
                     ? "border-[var(--accent-primary)] bg-[var(--accent-soft)]"
@@ -344,7 +347,15 @@ export function PublicBookingFlow({
                 type="date"
                 min={getLocalDateString(new Date(), business.timezone)}
                 value={selectedDate}
-                onChange={(e) => setSelectedDate(e.target.value)}
+                onChange={(e) => {
+                  const date = e.target.value;
+                  if (date === selectedDate) return;
+                  setSelectedDate(date);
+                  setSelectedSlot(null);
+                  setSlots([]);
+                  setError(null);
+                  setLoadingSlots(Boolean(selectedServiceId && date && selectedTime));
+                }}
                 className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] px-3 py-1.5 text-sm"
               />
             </div>
@@ -353,7 +364,15 @@ export function PublicBookingFlow({
           <h3 className="mt-5 text-sm font-medium text-[var(--text-secondary)]">{t.booking.step4}</h3>
           <div className="mt-3 max-w-xs">
             <input type="time" step={60} value={selectedTime}
-              onChange={(event) => { setSelectedTime(event.target.value); setSelectedSlot(null); setError(null); }}
+              onChange={(event) => {
+                const time = event.target.value;
+                if (time === selectedTime) return;
+                setSelectedTime(time);
+                setSelectedSlot(null);
+                setSlots([]);
+                setError(null);
+                setLoadingSlots(Boolean(selectedServiceId && selectedDate && time));
+              }}
               aria-label={t.booking.exactTime}
               className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] px-3.5 py-3 text-base outline-none focus:border-[var(--accent-primary)]" />
           </div>
