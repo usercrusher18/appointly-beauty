@@ -25,22 +25,34 @@ export default function ServicesPage() {
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
+  const fetchData = useCallback(async () => {
     const [svcRes, staffRes] = await Promise.all([
       fetch("/api/dashboard/services"),
       fetch("/api/dashboard/staff"),
     ]);
     const svcJson = await svcRes.json();
     const staffJson = await staffRes.json();
+    return { svcJson, staffJson };
+  }, []);
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    const { svcJson, staffJson } = await fetchData();
     setServices(svcJson.services || []);
     setStaffList(staffJson.staff || []);
     setLoading(false);
-  }, []);
+  }, [fetchData]);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    let active = true;
+    void fetchData().then(({ svcJson, staffJson }) => {
+      if (!active) return;
+      setServices(svcJson.services || []);
+      setStaffList(staffJson.staff || []);
+      setLoading(false);
+    });
+    return () => { active = false; };
+  }, [fetchData]);
 
   const openCreate = () => {
     setEditingId(null);
