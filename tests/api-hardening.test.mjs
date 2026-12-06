@@ -126,9 +126,9 @@ test("customer portal APIs require capability tokens and never trust a phone num
 
 test("public booking response does not expose service price or internal customer identifiers", () => {
   const src = fs.readFileSync("src/app/api/public/book/route.ts", "utf8");
-  const response = src.slice(src.lastIndexOf("return NextResponse.json({"));
+  const response = src.slice(src.lastIndexOf("return NextResponse.json({ booking }"));
+  assert.ok(src.includes("appointment_id: created.appointment_id"));
   assert.ok(!response.includes("access_token"));
-  assert.ok(response.includes("appointment_id: created.appointment_id"));
   assert.ok(!response.includes("price_minor"));
   assert.ok(!response.includes("customer_id"));
 });
@@ -257,7 +257,8 @@ test("public and customer routes await the shared distributed rate limiter using
   assert.ok(limiter.includes('"local-development"'));
   assert.ok(limiter.includes("Promise<RateLimitResult>"));
   assert.ok(limiter.includes('return "unavailable"'));
-  assert.ok(limiter.includes('return data === true ? "allowed" : "limited"'));
+  assert.ok(limiter.includes('if (data === true) return "allowed"'));
+  assert.ok(limiter.includes('if (data === false) return "limited"'));
   for (const path of [
     "src/app/api/public/book/route.ts",
     "src/app/api/public/availability/route.ts",
