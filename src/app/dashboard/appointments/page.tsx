@@ -51,15 +51,17 @@ export default function AppointmentsPage() {
     if (staffFilter !== "all") params.set("staffId", staffFilter);
     if (statusFilter !== "all") params.set("status", statusFilter);
 
-    const [apptRes, staffRes, svcRes] = await Promise.all([
+    const [apptRes, staffRes, svcRes, settingsRes] = await Promise.all([
       fetch(`/api/dashboard/appointments?${params.toString()}`),
       fetch("/api/dashboard/staff"),
       fetch("/api/dashboard/services"),
+      fetch("/api/dashboard/business-settings"),
     ]);
-    const apptJson = await apptRes.json();
-    const staffJson = await staffRes.json();
-    const svcJson = await svcRes.json();
-
+    const [apptJson, staffJson, svcJson, settingsJson] = await Promise.all([
+      apptRes.json(), staffRes.json(), svcRes.json(), settingsRes.json(),
+    ]);
+    const timezone = typeof settingsJson.business?.timezone === "string" ? settingsJson.business.timezone : "Asia/Baku";
+    setBusinessTimezone(timezone);
     setAppointments(apptJson.appointments || []);
     setStaffList(staffJson.staff || []);
     setServices(svcJson.services || []);
@@ -71,14 +73,14 @@ export default function AppointmentsPage() {
   }, [loadData]);
 
   const weekDates = useMemo(() => {
-    const base = new Date(`${selectedDate}T00:00:00`);
-    const day = base.getDay();
+    const base = new Date(`${selectedDate}T00:00:00.000Z`);
+    const day = base.getUTCDay();
     const diffToMon = (day + 6) % 7;
     const monday = new Date(base);
-    monday.setDate(base.getDate() - diffToMon);
+    monday.setUTCDate(base.getUTCDate() - diffToMon);
     return Array.from({ length: 7 }, (_, i) => {
       const d = new Date(monday);
-      d.setDate(monday.getDate() + i);
+      d.setUTCDate(monday.getUTCDate() + i);
       return d.toISOString().slice(0, 10);
     });
   }, [selectedDate]);
@@ -94,12 +96,17 @@ export default function AppointmentsPage() {
     return appointments;
   }, [appointments, businessTimezone, selectedDate, viewMode, weekDates]);
 
-  const updateStatus = async (id: string, status: "completed" | "cancelled") => {
-    await fetch("/api/dashboard/appointments", {
+  const updateStatus = async (id: string, status: "completed" | "cancelled" | "no_show") => {
+    const response = await fetch("/api/dashboard/appointments", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id, status }),
     });
+    if (!response.ok) {
+      setFeedback(t.common.errorGeneric);
+      setTimeout(() => setFeedback(null), 3000);
+      return;
+    }
     setFeedback(t.appointments.updateSuccess);
     setTimeout(() => setFeedback(null), 2500);
     await loadData();
@@ -158,6 +165,38 @@ export default function AppointmentsPage() {
           <h1 className="text-2xl font-semibold tracking-tight">{t.appointments.title}</h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">{t.appointments.subtitle}</p>
         </div>
+        <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => {
+            const headers = [lang === "az" ? "Tarix və saat" : "Date & time", lang === "az" ? "Müştəri" : "Customer", lang === "az" ? "Telefon" : "Phone", lang === "az" ? "Xidmət" : "Service", lang === "az" ? "Usta" : "Staff", lang === "az" ? "Qiymət" : "Price", "Status", lang === "az" ? "Qeyd" : "Notes"];
+            const rows = visibleAppointments.map((a) => [
+              new Date(a.start_at).toLocaleString(lang === "az" ? "az-AZ" : "en-US", { timeZone: businessTimezone }),
+              a.customer?.full_name || "",
+              a.customer?.phone || "",
+              a.service?.name || "",
+              a.staff?.display_name || "",
+              formatMinorCurrency(a.price_minor, "AZN"),
+              statusLabel(a.status),
+              a.notes || "",
+            ]);
+            const csv = [headers, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n");
+            const blob = new Blob(["\\uFEFF", csv], { type: "text/csv;charset=utf-8" });
+            const url = URL.createObjectURL(blob);
+            const anchor = document.createElement("a");
+            anchor.href = url;
+            anchor.download = `appointly-appointments-${selectedDate}.csv`;
+            document.body.appendChild(anchor);
+            anchor.click();
+            anchor.remove();
+            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+          }}
+          disabled={visibleAppointments.length === 0}
+          className="inline-flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] px-3 py-2.5 text-sm font-medium disabled:opacity-50"
+        >
+          <Download className="h-4 w-4" />
+          {lang === "az" ? "CSV ixrac et" : "Export CSV"}
+        </button>
         <button
           type="button"
           onClick={() => {
@@ -171,6 +210,7 @@ export default function AppointmentsPage() {
           <Plus className="h-4 w-4" />
           {t.appointments.newAppointment}
         </button>
+        </div>
       </div>
 
       {feedback && (
@@ -257,6 +297,7 @@ export default function AppointmentsPage() {
                       >
                         <p className="font-semibold">
                           {new Date(item.start_at).toLocaleTimeString(lang === "az" ? "az-AZ" : "en-US", {
+                            timeZone: businessTimezone,
                             hour: "2-digit",
                             minute: "2-digit",
                           })}
@@ -307,6 +348,7 @@ export default function AppointmentsPage() {
                   <tr key={a.id}>
                     <td className="px-4 py-3 text-xs">
                       {new Date(a.start_at).toLocaleString(lang === "az" ? "az-AZ" : "en-US", {
+                        timeZone: businessTimezone,
                         month: "short",
                         day: "numeric",
                         hour: "2-digit",
@@ -329,6 +371,14 @@ export default function AppointmentsPage() {
                             className="rounded-lg p-1 text-emerald-700 hover:bg-emerald-50"
                           >
                             <CheckCircle2 className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => updateStatus(a.id, "no_show")}
+                            title={lang === "az" ? "Müştəri gəlmədi" : "Mark as no-show"}
+                            className="rounded-lg p-1 text-amber-700 hover:bg-amber-50"
+                          >
+                            <UserX className="h-4 w-4" />
                           </button>
                           <button
                             type="button"
