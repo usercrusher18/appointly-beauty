@@ -78,6 +78,7 @@ export const serviceSchema = z.object({
 });
 
 export const publicBookingSchema = z.object({
+  idempotency_key: z.string().uuid(),
   business_slug: z.string().trim().min(2).max(100),
   service_id: z.string().uuid(),
   staff_id: z.string().uuid().nullable(),
