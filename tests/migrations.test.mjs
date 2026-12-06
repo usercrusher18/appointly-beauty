@@ -27,6 +27,7 @@ test("all SQL migrations exist and preserve additive structure", () => {
     "0017_harden_email_reminder_lifecycle.sql",
     "0018_distributed_api_rate_limits.sql",
     "0019_enforce_plan_entitlements_and_monthly_limits.sql",
+    "0020_atomic_business_onboarding.sql",
   ]);
 });
 
@@ -228,4 +229,16 @@ test("0019 aligns monthly appointment quotas with billing usage and enforces sta
   assert.match(sql, /RAISE EXCEPTION 'BOOKING_LIMIT_REACHED'/);
   assert.match(sql, /RAISE EXCEPTION 'STAFF_LIMIT_REACHED'/);
   assert.match(sql, /FOR UPDATE/);
+});
+
+
+test("0020 creates business, default hours and Free subscription atomically", () => {
+  const sql = fs.readFileSync(path.join(migrationsDir, "0020_atomic_business_onboarding.sql"), "utf8");
+  assert.match(sql, /SECURITY INVOKER/);
+  assert.match(sql, /pg_advisory_xact_lock/);
+  assert.match(sql, /BUSINESS_ALREADY_EXISTS/);
+  assert.match(sql, /generate_series\(0, 6\) AS d\(weekday\)/);
+  assert.match(sql, /INSERT INTO public\.business_subscriptions/);
+  assert.match(sql, /TO authenticated/);
+  assert.match(sql, /REVOKE ALL ON FUNCTION public\.create_business_onboarding/);
 });
