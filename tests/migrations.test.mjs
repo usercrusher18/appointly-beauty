@@ -222,6 +222,7 @@ test("0019 removes the broad active-business read policy while retaining owner-o
   const sql = fs.readFileSync(path.join(migrationsDir, "0019_remove_broad_authenticated_business_read.sql"), "utf8");
   const initial = fs.readFileSync(path.join(migrationsDir, "0001_initial_schema.sql"), "utf8");
   assert.match(sql, /DROP POLICY IF EXISTS "businesses_public_read_active" ON public\.businesses/);
+  assert.match(sql, /REVOKE ALL PRIVILEGES ON TABLE public\.businesses FROM anon/);
   assert.match(initial, /CREATE POLICY "businesses_owner_all" ON public\.businesses/);
 });
 
