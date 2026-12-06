@@ -118,8 +118,6 @@ export async function GET(request: NextRequest) {
       appointments: (staffAppointments || []).filter((a) => a.staff_id === id),
     }));
 
-    if (bizHoursError || legacyAppointmentsError) return NextResponse.json({ error: "SERVER_ERROR" }, { status: 503, headers: { "Cache-Control": "no-store" } });
-
   const slots = computeServiceAvailability({
       dateStr,
       durationMinutes: service.duration_minutes,
@@ -128,7 +126,7 @@ export async function GET(request: NextRequest) {
       timeZone: business.timezone,
       selectedStaffId: staffId,
       staffSchedules,
-    }, { headers: { "Cache-Control": "no-store" } });
+    });
 
     return NextResponse.json({
       slots: requestedTime ? slots.filter((slot) => slot.time === requestedTime) : slots,
@@ -152,6 +150,8 @@ export async function GET(request: NextRequest) {
       .gte("end_at", dayStart.toISOString())
       .lte("start_at", dayEnd.toISOString()),
   ]);
+
+  if (bizHoursError || legacyAppointmentsError) return NextResponse.json({ error: "SERVER_ERROR" }, { status: 503, headers: { "Cache-Control": "no-store" } });
 
   const slots = computeServiceAvailability({
     dateStr,
