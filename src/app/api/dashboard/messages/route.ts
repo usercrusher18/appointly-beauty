@@ -1,4 +1,5 @@
 import { readJsonBody } from "@/lib/http";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { getAuthenticatedBusiness } from "@/lib/auth-business";
@@ -6,6 +7,9 @@ import { getAuthenticatedBusiness } from "@/lib/auth-business";
 export async function GET() {
   const ctx = await getAuthenticatedBusiness();
   if (!ctx) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+  const rateLimit = await checkRateLimit(`dashboard-messages:${ctx.userId}`, 30, 60_000);
+  if (rateLimit === "limited") return NextResponse.json({ error: "RATE_LIMITED" }, { status: 429, headers: { "Retry-After": "60" } });
+  if (rateLimit === "unavailable") return NextResponse.json({ error: "SERVICE_TEMPORARILY_UNAVAILABLE" }, { status: 503, headers: { "Retry-After": "60" } });
   const admin = createAdminSupabaseClient();
   const { data: conversations, error } = await admin.from("customer_conversations")
     .select("id, customer_id, assigned_staff_id, last_message_at, customer:customers(full_name, phone), staff:staff(display_name)")
