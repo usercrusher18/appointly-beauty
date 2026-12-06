@@ -244,3 +244,22 @@ test("0020 creates business, default hours and Free subscription atomically", ()
   assert.match(sql, /TO authenticated/);
   assert.match(sql, /REVOKE ALL ON FUNCTION public\.create_business_onboarding/);
 });
+
+
+test("0015 removes anonymous access to salon internals, including service and schedule data", () => {
+  const sql = fs.readFileSync(path.join(migrationsDir, "0015_revoke_anon_business_access.sql"), "utf8");
+  assert.ok(sql.includes("DROP POLICY IF EXISTS services_public_read_active"));
+  assert.ok(sql.includes("DROP POLICY IF EXISTS business_working_hours_public_read"));
+  assert.ok(sql.includes("DROP POLICY IF EXISTS staff_working_hours_public_read"));
+  assert.ok(sql.includes("DROP POLICY IF EXISTS staff_services_public_read"));
+  assert.ok(sql.includes("REVOKE ALL PRIVILEGES ON TABLE public.services FROM anon"));
+  assert.ok(sql.includes("REVOKE ALL PRIVILEGES ON TABLE public.staff_working_hours FROM anon"));
+  assert.ok(sql.includes("REVOKE ALL PRIVILEGES ON public.public_staff_profiles FROM anon"));
+});
+
+test("0019 counts every non-cancelled appointment and checks staff activation and reassignment", () => {
+  const sql = fs.readFileSync(path.join(migrationsDir, "0019_enforce_plan_entitlements_and_monthly_limits.sql"), "utf8");
+  assert.ok(sql.includes("IF NEW.status = 'cancelled'"));
+  assert.ok(sql.includes("UPDATE OF is_active, business_id"));
+  assert.ok(sql.includes("OLD.business_id = NEW.business_id"));
+});
