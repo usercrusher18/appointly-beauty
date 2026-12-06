@@ -31,6 +31,9 @@ test("all SQL migrations exist and preserve additive structure", () => {
     "0021_move_btree_gist_to_extensions.sql",
     "0022_optimize_owner_rls_policies.sql",
     "0023_idempotent_public_booking.sql",
+    "0024_temporary_public_booking_compatibility.sql",
+    "0025_fix_public_booking_policy_checks.sql",
+    "0026_scope_owner_rls_policies_to_authenticated.sql",
   ]);
 });
 
@@ -305,4 +308,27 @@ test("0017 replaces reminder functions directly and handles removed emails safel
   assert.ok(sql.includes("status = 'cancelled'"));
   assert.ok(sql.includes("attempt_count = 0"));
   assert.ok(!sql.includes("pg_get_functiondef"));
+});
+
+
+test("0024 restores only column-scoped public booking compatibility, not table-wide business access", () => {
+  const sql = fs.readFileSync(path.join(migrationsDir, "0024_temporary_public_booking_compatibility.sql"), "utf8");
+  assert.match(sql, /GRANT SELECT \([\s\S]*?\) ON public\.businesses TO anon/);
+  assert.match(sql, /GRANT SELECT \([\s\S]*?\) ON public\.services TO anon/);
+  assert.doesNotMatch(sql, /GRANT SELECT ON public\.businesses TO anon/);
+  assert.match(sql, /temporary/i);
+});
+
+test("0025 uses a restricted SECURITY DEFINER predicate for public business visibility", () => {
+  const sql = fs.readFileSync(path.join(migrationsDir, "0025_fix_public_booking_policy_checks.sql"), "utf8");
+  assert.match(sql, /FUNCTION public\.is_active_public_business/);
+  assert.match(sql, /SECURITY DEFINER/);
+  assert.match(sql, /REVOKE ALL ON FUNCTION/);
+  assert.match(sql, /GRANT EXECUTE ON FUNCTION[\s\S]*TO anon/);
+});
+
+test("0026 scopes all owner-only RLS policies to authenticated, not PUBLIC", () => {
+  const sql = fs.readFileSync(path.join(migrationsDir, "0026_scope_owner_rls_policies_to_authenticated.sql"), "utf8");
+  assert.equal((sql.match(/ALTER POLICY/g) || []).length, 14);
+  assert.equal((sql.match(/TO authenticated/g) || []).length, 14);
 });
