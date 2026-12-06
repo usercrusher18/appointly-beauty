@@ -4,7 +4,7 @@ import { csvCell } from "../src/lib/csv.mjs";
 
 test("CSV cells quote commas, quotes, and line breaks", () => {
   assert.equal(csvCell('Jane, "J"'), '"Jane, ""J"""');
-  assert.equal(csvCell("line 1\\nline 2"), '"line 1\\nline 2"');
+  assert.equal(csvCell("line 1\nline 2"), '"line 1\nline 2"');
 });
 
 test("CSV cells neutralize spreadsheet formulas", () => {
