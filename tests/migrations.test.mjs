@@ -16,6 +16,8 @@ test("all SQL migrations exist and preserve additive structure", () => {
     "0006_customer_conversation_staff_fk_cleanup.sql",
     "0007_link_staff_accounts_to_chat.sql",
     "0008_restore_authenticated_owner_staff_read.sql",
+    "0009_business_branding_and_booking_controls.sql",
+    "0010_restrict_public_booking_rpc.sql",
   ]);
 });
 
@@ -114,4 +116,23 @@ test("0007 links staff to authenticated users and allows staff-authored chat mes
 test("0008 restores authenticated staff reads while preserving anon column restrictions", () => {
   const sql = fs.readFileSync(path.join(migrationsDir, "0008_restore_authenticated_owner_staff_read.sql"), "utf8");
   assert.match(sql, /GRANT SELECT ON public\.staff TO authenticated/);
+});
+
+test("0009 adds isolated per-business branding, booking controls, and owner-scoped public assets", () => {
+  const sql = fs.readFileSync(path.join(migrationsDir, "0009_business_branding_and_booking_controls.sql"), "utf8");
+  assert.match(sql, /ADD COLUMN IF NOT EXISTS cover_image_url/);
+  assert.match(sql, /ADD COLUMN IF NOT EXISTS brand_primary_color/);
+  assert.match(sql, /ADD COLUMN IF NOT EXISTS booking_enabled BOOLEAN NOT NULL DEFAULT TRUE/);
+  assert.match(sql, /ADD COLUMN IF NOT EXISTS allow_customer_notes BOOLEAN NOT NULL DEFAULT TRUE/);
+  assert.match(sql, /salon_assets_owner_upload/);
+  assert.match(sql, /storage\.foldername\(name\)/);
+  assert.match(sql, /prevent_public_booking_when_paused/);
+  assert.match(sql, /NEW\.source = 'public_booking'/);
+});
+
+test("0010 restricts direct public booking RPC execution to the trusted server role", () => {
+  const sql = fs.readFileSync(path.join(migrationsDir, "0010_restrict_public_booking_rpc.sql"), "utf8");
+  assert.match(sql, /REVOKE ALL ON FUNCTION public\.create_public_booking/);
+  assert.match(sql, /FROM PUBLIC, anon, authenticated/);
+  assert.match(sql, /TO service_role/);
 });
