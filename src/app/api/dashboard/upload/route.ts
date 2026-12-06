@@ -7,15 +7,18 @@ const MAX_SIZE_BYTES = 2 * 1024 * 1024; // 2MB
 function matchesImageMagicBytes(buf: Buffer, mime: string): boolean {
   if (buf.length < 24) return false;
   if (mime === "image/jpeg") {
-    return buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff\n      && buf[buf.length - 2] === 0xff && buf[buf.length - 1] === 0xd9;
+    return buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff
+      && buf[buf.length - 2] === 0xff && buf[buf.length - 1] === 0xd9;
   }
   if (mime === "image/png") {
-    return buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))\n      && buf.subarray(-8).equals(Buffer.from([0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82]));
+    return buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+      && buf.subarray(-8).equals(Buffer.from([0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82]));
   }
   if (mime === "image/webp") {
     return (
       buf.subarray(0, 4).toString("ascii") === "RIFF" &&
-      buf.subarray(8, 12).toString("ascii") === "WEBP" &&\n      buf.readUInt32LE(4) === buf.length - 8
+      buf.subarray(8, 12).toString("ascii") === "WEBP" &&
+      buf.readUInt32LE(4) === buf.length - 8
     );
   }
   return false;
