@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { PublicBookingFlow } from "@/components/PublicBookingFlow";
-import type { Business, PublicStaffProfile, Service } from "@/types/database";
+import type { PublicBookingBusiness, PublicBookingService, PublicBookingStaff } from "@/components/PublicBookingFlow";
 
 export default async function PublicBookingPage({
   params,
@@ -45,13 +45,13 @@ export default async function PublicBookingPage({
   ] = await Promise.all([
     supabase
       .from("services")
-      .select("id, business_id, name, description, duration_minutes, price_minor, is_active, display_order")
+      .select("id, name")
       .eq("business_id", business.id)
       .eq("is_active", true)
       .order("display_order", { ascending: true }),
     supabase
       .from("public_staff_profiles")
-      .select("id, business_id, display_name, bio, avatar_url, display_order")
+      .select("id, display_name, bio, avatar_url")
       .eq("business_id", business.id)
       .order("display_order", { ascending: true }),
     supabase
@@ -71,10 +71,20 @@ export default async function PublicBookingPage({
 
   return (
     <PublicBookingFlow
-      business={business as Business}
-      services={(services || []) as Service[]}
-      staff={(staff || []) as PublicStaffProfile[]}
-      staffServices={(staffServices || []) as Array<{ staff_id: string; service_id: string }>}
+      business={{
+        slug: business.slug,
+        name: business.name,
+        description: business.description,
+        logo_url: business.logo_url,
+        cover_image_url: business.cover_image_url,
+        brand_primary_color: business.brand_primary_color,
+        address: business.address,
+        timezone: business.timezone,
+        allow_customer_notes: business.allow_customer_notes,
+      } satisfies PublicBookingBusiness}
+      services={(services || []) as PublicBookingService[]}
+      staff={(staff || []) as PublicBookingStaff[]}
+      staffServices={(staffServices || []).map(({ staff_id, service_id }) => ({ staff_id, service_id }))}
     />
   );
 }
