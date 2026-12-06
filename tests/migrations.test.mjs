@@ -208,7 +208,8 @@ test("0017 cancels reminders when customer email is removed and resets exhausted
   const sql = fs.readFileSync(path.join(migrationsDir, "0017_harden_email_reminder_lifecycle.sql"), "utf8");
   assert.match(sql, /status = 'cancelled'/);
   assert.match(sql, /attempt_count = 0/);
-  assert.match(sql, /CUSTOMER_EMAIL_REMINDER_PATCH_FAILED/);
+  assert.equal((sql.match(/CREATE OR REPLACE FUNCTION/g) || []).length, 2);
+  assert.ok(sql.includes("appointment_id IN ("));
 });
 
 
