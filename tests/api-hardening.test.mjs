@@ -401,3 +401,15 @@ test("public booking form locks selection and blocks duplicate submissions while
   assert.ok(flow.includes("submittingRef.current = false"));
   assert.ok(flow.includes("disabled={submitting}"));
 });
+
+
+test("public booking API and form use a stable idempotency key for same-payload retries", () => {
+  const route = fs.readFileSync("src/app/api/public/book/route.ts", "utf8");
+  const flow = fs.readFileSync("src/components/PublicBookingFlow.tsx", "utf8");
+  const validation = fs.readFileSync("src/lib/validation.ts", "utf8");
+  assert.ok(route.includes('create_public_booking_idempotent'));
+  assert.ok(route.includes('p_idempotency_key: parsed.data.idempotency_key'));
+  assert.ok(validation.includes('idempotency_key: z.string().uuid()'));
+  assert.ok(flow.includes('idempotencyRef.current.signature !== signature'));
+  assert.ok(flow.includes('crypto.randomUUID()'));
+});
