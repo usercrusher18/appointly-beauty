@@ -34,6 +34,7 @@ test("all SQL migrations exist and preserve additive structure", () => {
     "0024_temporary_public_booking_compatibility.sql",
     "0025_fix_public_booking_policy_checks.sql",
     "0026_scope_owner_rls_policies_to_authenticated.sql",
+    "0027_move_public_booking_predicate_out_of_exposed_schema.sql",
   ]);
 });
 
@@ -331,4 +332,13 @@ test("0026 scopes all owner-only RLS policies to authenticated, not PUBLIC", () 
   const sql = fs.readFileSync(path.join(migrationsDir, "0026_scope_owner_rls_policies_to_authenticated.sql"), "utf8");
   assert.equal((sql.match(/ALTER POLICY/g) || []).length, 14);
   assert.equal((sql.match(/TO authenticated/g) || []).length, 14);
+});
+
+
+test("0027 keeps the public RLS helper outside the exposed public API schema", () => {
+  const sql = fs.readFileSync(path.join(migrationsDir, "0027_move_public_booking_predicate_out_of_exposed_schema.sql"), "utf8");
+  assert.match(sql, /CREATE OR REPLACE FUNCTION extensions\.is_active_public_business/);
+  assert.match(sql, /SECURITY DEFINER/);
+  assert.match(sql, /DROP FUNCTION public\.is_active_public_business/);
+  assert.match(sql, /extensions\.is_active_public_business\(business_id\)/);
 });
