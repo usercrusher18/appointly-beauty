@@ -30,11 +30,12 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) return NextResponse.json({ error: "VALIDATION" }, { status: 400 });
 
   const admin = createAdminSupabaseClient();
-  const { data: staff } = await admin.from("staff")
+  const { data: staff, error: staffError } = await admin.from("staff")
     .select("id, business_id, email, auth_user_id, is_active")
     .eq("id", parsed.data.staff_id)
     .eq("business_id", ctx.business.id)
     .maybeSingle();
+  if (staffError) return NextResponse.json({ error: "SERVER_ERROR" }, { status: 503, headers: { "Cache-Control": "no-store" } });
   if (!staff || !staff.is_active) return NextResponse.json({ error: "STAFF_NOT_FOUND" }, { status: 404 });
   if (!staff.email) return NextResponse.json({ error: "STAFF_EMAIL_REQUIRED" }, { status: 400 });
   if (staff.auth_user_id) return NextResponse.json({ error: "ALREADY_INVITED" }, { status: 409 });
@@ -51,7 +52,10 @@ export async function POST(request: NextRequest) {
     .update({ auth_user_id: data.user.id })
     .eq("id", staff.id)
     .eq("business_id", ctx.business.id);
-  if (updateError) return NextResponse.json({ error: "INVITE_LINK_FAILED" }, { status: 500 });
+  if (updateError) {
+    console.error("[STAFF INVITE] Auth user created but staff link failed:", updateError.message);
+    return NextResponse.json({ error: "INVITE_LINK_FAILED" }, { status: 503, headers: { "Cache-Control": "no-store" } });
+  }
 
   return NextResponse.json({ ok: true });
 }
