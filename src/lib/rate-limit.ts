@@ -4,11 +4,13 @@
  */
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 
+export type RateLimitResult = "allowed" | "limited" | "unavailable";
+
 export async function checkRateLimit(
   key: string,
   maxRequests = 20,
   windowMs = 60_000
-): Promise<boolean> {
+): Promise<RateLimitResult> {
   try {
     const admin = createAdminSupabaseClient();
     const { data, error } = await admin.rpc("consume_api_rate_limit", {
@@ -18,9 +20,9 @@ export async function checkRateLimit(
     });
     if (error) {
       console.error("[RATE LIMIT] Shared counter failed:", error.message);
-      return false;
+      return "unavailable";
     }
-    return data === true;
+    return data === true ? "allowed" : "limited";
   } catch (error) {
     console.error("[RATE LIMIT] Shared counter unavailable:", error);
     return false;
