@@ -22,6 +22,7 @@ export function PublicBookingFlow({
   const [selectedServiceId, setSelectedServiceId] = useState<string>(services[0]?.id || "");
   const [selectedStaffId, setSelectedStaffId] = useState<string | null>(null); // null = "Any available specialist"
   const [selectedDate, setSelectedDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
+  const [selectedTime, setSelectedTime] = useState("");
   const [slots, setSlots] = useState<AvailabilitySlot[]>([]);
   const [loadingSlots, setLoadingSlots] = useState(false);
   const [selectedSlot, setSelectedSlot] = useState<AvailabilitySlot | null>(null);
@@ -56,17 +57,24 @@ export function PublicBookingFlow({
   }, [selectedServiceId]);
 
   useEffect(() => {
-    if (!selectedServiceId || !selectedDate) return;
+    if (!selectedServiceId || !selectedDate || !selectedTime) {
+      setLoadingSlots(false);
+      setSlots([]);
+      setSelectedSlot(null);
+      return;
+    }
     let cancelled = false;
 
     const fetchSlots = async () => {
       setLoadingSlots(true);
       setSelectedSlot(null);
+      setSlots([]);
       setError(null);
       const params = new URLSearchParams({
         slug: business.slug,
         serviceId: selectedServiceId,
         date: selectedDate,
+        time: selectedTime,
       });
       if (selectedStaffId) {
         params.set("staffId", selectedStaffId);
@@ -76,10 +84,15 @@ export function PublicBookingFlow({
         const res = await fetch(`/api/public/availability?${params.toString()}`);
         const json = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error("Availability request failed");
-        if (!cancelled) setSlots(Array.isArray(json.slots) ? json.slots : []);
+        if (!cancelled) {
+          const availableSlots = Array.isArray(json.slots) ? json.slots : [];
+          setSlots(availableSlots);
+          setSelectedSlot(availableSlots[0] || null);
+        }
       } catch {
         if (!cancelled) {
           setSlots([]);
+          setSelectedSlot(null);
           setError(t.common.errorGeneric);
         }
       } finally {
@@ -91,7 +104,7 @@ export function PublicBookingFlow({
     return () => {
       cancelled = true;
     };
-  }, [business.slug, selectedServiceId, selectedStaffId, selectedDate, t.common.errorGeneric]);
+  }, [business.slug, selectedServiceId, selectedStaffId, selectedDate, selectedTime, t.common.errorGeneric]);
 
   const handleConfirm = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -309,32 +322,22 @@ export function PublicBookingFlow({
           </div>
 
           <h3 className="mt-5 text-sm font-medium text-[var(--text-secondary)]">{t.booking.step4}</h3>
-          {loadingSlots ? (
-            <p className="mt-3 text-sm text-[var(--text-secondary)]">{t.common.loading}</p>
-          ) : slots.length === 0 ? (
-            <p className="mt-3 rounded-xl bg-[var(--bg-page)] p-4 text-sm text-[var(--text-secondary)]">
-              {t.booking.noSlots}
-            </p>
+          <div className="mt-3 max-w-xs">
+            <input type="time" step={60} value={selectedTime}
+              onChange={(event) => { setSelectedTime(event.target.value); setSelectedSlot(null); setError(null); }}
+              aria-label={t.booking.exactTime}
+              className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] px-3.5 py-3 text-base outline-none focus:border-[var(--accent-primary)]" />
+          </div>
+          {error ? (
+            <p role="alert" className="mt-3 rounded-xl bg-red-50 p-4 text-sm text-red-700">{error}</p>
+          ) : loadingSlots ? (
+            <p className="mt-3 text-sm text-[var(--text-secondary)]">{t.booking.checkingTime}</p>
+          ) : selectedTime && selectedSlot && slots.length > 0 ? (
+            <p className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">{t.booking.timeAvailable}: {selectedSlot.time}</p>
+          ) : selectedTime ? (
+            <p className="mt-3 rounded-xl bg-[var(--bg-page)] p-4 text-sm text-[var(--text-secondary)]">{t.booking.noSlots}</p>
           ) : (
-            <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-5">
-              {slots.map((slot) => {
-                const active = selectedSlot?.time === slot.time;
-                return (
-                  <button
-                    key={slot.time}
-                    type="button"
-                    onClick={() => setSelectedSlot(slot)}
-                    className={`rounded-xl border py-2 text-sm font-medium transition-colors ${
-                      active
-                        ? "border-[var(--accent-primary)] bg-[var(--accent-primary)] text-white"
-                        : "border-[var(--border-subtle)] bg-[var(--bg-page)] hover:bg-[var(--bg-muted)]"
-                    }`}
-                  >
-                    {slot.time}
-                  </button>
-                );
-              })}
-            </div>
+            <p className="mt-3 text-sm text-[var(--text-secondary)]">{t.booking.exactTimeHint}</p>
           )}
         </section>
 
