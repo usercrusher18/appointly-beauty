@@ -60,3 +60,5 @@ REVOKE SELECT ON public.staff FROM anon, authenticated;
 GRANT SELECT (id, business_id, display_name, bio, avatar_url, display_order, is_active)
   ON public.staff TO anon, authenticated;
 GRANT SELECT ON public.public_staff_profiles TO anon, authenticated;
+-- Authenticated dashboard owners are constrained by the staff_owner_all RLS policy.
+GRANT SELECT ON public.staff TO authenticated;
