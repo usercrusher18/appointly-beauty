@@ -33,11 +33,11 @@ export async function GET(request: NextRequest) {
     const { data } = await admin.from("customer_messages")
       .select("id, sender_role, body, created_at")
       .eq("conversation_id", conversation.id)
-      .order("created_at", { ascending: true })
+      .order("created_at", { ascending: false })
       .limit(100);
-    messages = data || [];
+    messages = (data || []).reverse();
     await admin.from("customer_messages").update({ read_at: new Date().toISOString() })
-      .eq("conversation_id", conversation.id).in("sender_role", ["business", "staff"]).is("read_at", null);
+      .in("id", (data || []).map((message) => message.id)).in("sender_role", ["business", "staff"]).is("read_at", null);
   }
   const response = NextResponse.json({
     business,
@@ -88,7 +88,7 @@ export async function POST(request: NextRequest) {
       customer_id: access.customer_id,
       assigned_staff_id: latestAppointment?.staff_id ?? null,
       last_message_at: new Date().toISOString(),
-    }, { onConflict: "business_id,customer_id" })
+    }, { onConflict: "business_id,customer_id", ignoreDuplicates: true })
     .select("id").single();
   if (conversationError || !conversation) {
     return NextResponse.json({ error: "SERVER_ERROR" }, { status: 500 });
