@@ -46,12 +46,10 @@ export default function AppointmentsPage() {
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
+  const fetchData = useCallback(async () => {
     const params = new URLSearchParams();
     if (staffFilter !== "all") params.set("staffId", staffFilter);
     if (statusFilter !== "all") params.set("status", statusFilter);
-
     const [apptRes, staffRes, svcRes, settingsRes] = await Promise.all([
       fetch(`/api/dashboard/appointments?${params.toString()}`),
       fetch("/api/dashboard/staff"),
@@ -61,6 +59,12 @@ export default function AppointmentsPage() {
     const [apptJson, staffJson, svcJson, settingsJson] = await Promise.all([
       apptRes.json(), staffRes.json(), svcRes.json(), settingsRes.json(),
     ]);
+    return { apptJson, staffJson, svcJson, settingsJson };
+  }, [staffFilter, statusFilter]);
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    const { apptJson, staffJson, svcJson, settingsJson } = await fetchData();
     const timezone = typeof settingsJson.business?.timezone === "string" ? settingsJson.business.timezone : "Asia/Baku";
     setBusinessTimezone(timezone);
     if (!timezoneInitialized.current) {
@@ -73,11 +77,33 @@ export default function AppointmentsPage() {
     setStaffList(staffJson.staff || []);
     setServices(svcJson.services || []);
     setLoading(false);
-  }, [staffFilter, statusFilter]);
+  }, [fetchData]);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    let active = true;
+    const syncData = async () => {
+      try {
+        const { apptJson, staffJson, svcJson, settingsJson } = await fetchData();
+        if (!active) return;
+        const timezone = typeof settingsJson.business?.timezone === "string" ? settingsJson.business.timezone : "Asia/Baku";
+        setBusinessTimezone(timezone);
+        if (!timezoneInitialized.current) {
+          const today = getLocalDateString(new Date(), timezone);
+          setSelectedDate(today);
+          setDateTimeLocal(`${today}T10:00`);
+          timezoneInitialized.current = true;
+        }
+        setAppointments(apptJson.appointments || []);
+        setStaffList(staffJson.staff || []);
+        setServices(svcJson.services || []);
+        setLoading(false);
+      } catch {
+        if (active) setLoading(false);
+      }
+    };
+    void syncData();
+    return () => { active = false; };
+  }, [fetchData]);
 
   const weekDates = useMemo(() => {
     const base = new Date(`${selectedDate}T00:00:00.000Z`);
