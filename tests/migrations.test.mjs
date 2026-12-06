@@ -18,6 +18,7 @@ test("all SQL migrations exist and preserve additive structure", () => {
     "0008_restore_authenticated_owner_staff_read.sql",
     "0009_business_branding_and_booking_controls.sql",
     "0010_restrict_public_booking_rpc.sql",
+    "0011_owner_notifications.sql",
   ]);
 });
 
@@ -135,4 +136,16 @@ test("0010 restricts direct public booking RPC execution to the trusted server r
   assert.match(sql, /REVOKE ALL ON FUNCTION public\.create_public_booking/);
   assert.match(sql, /FROM PUBLIC, anon, authenticated/);
   assert.match(sql, /TO service_role/);
+});
+
+test("0011 creates owner-only in-app notifications for public bookings and customer messages", () => {
+  const sql = fs.readFileSync(path.join(migrationsDir, "0011_owner_notifications.sql"), "utf8");
+  assert.match(sql, /CREATE TABLE IF NOT EXISTS public\.business_notifications/);
+  assert.match(sql, /ENABLE ROW LEVEL SECURITY/);
+  assert.match(sql, /business_notifications_owner_select/);
+  assert.match(sql, /recipient_user_id = \(SELECT auth\.uid\(\)\)/);
+  assert.match(sql, /notify_owner_of_public_booking/);
+  assert.match(sql, /notify_owner_of_customer_message/);
+  assert.match(sql, /NEW\.source <> 'public_booking'/);
+  assert.match(sql, /NEW\.sender_role <> 'customer'/);
 });
