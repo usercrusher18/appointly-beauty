@@ -108,24 +108,25 @@ test("public availability validates exact HH:MM requests and calculates minute-l
 
 
 
+
 test("customer portal APIs require capability tokens and never trust a phone number", () => {
   const portal = fs.readFileSync("src/app/api/customer/portal/route.ts", "utf8");
   const tokenHelper = fs.readFileSync("src/lib/customer-portal.ts", "utf8");
   const inbox = fs.readFileSync("src/app/api/dashboard/messages/route.ts", "utf8");
 
-  assert.match(portal, /getCustomerPortalAccess\\(getToken\\(request\\)\\)/);
-  assert.match(tokenHelper, /createHash\\("sha256"\\)/);
-  assert.match(tokenHelper, /revoked_at/);
-  assert.match(tokenHelper, /expires_at/);
-  assert.match(inbox, /getAuthenticatedBusiness\\(\\)/);
-  assert.match(inbox, /business_id/);
+  assert.ok(portal.includes("getCustomerPortalAccess(getToken(request))"));
+  assert.ok(tokenHelper.includes('createHash("sha256")'));
+  assert.ok(tokenHelper.includes("revoked_at"));
+  assert.ok(tokenHelper.includes("expires_at"));
+  assert.ok(inbox.includes("getAuthenticatedBusiness()"));
+  assert.ok(inbox.includes('eq("business_id", ctx.business.id)'));
 });
 
 test("public booking response does not expose service price or internal customer identifiers", () => {
   const src = fs.readFileSync("src/app/api/public/book/route.ts", "utf8");
   const response = src.slice(src.lastIndexOf("return NextResponse.json({"));
-  assert.match(response, /access_token: token/);
-  assert.match(response, /appointment_id: created[.]appointment_id/);
-  assert.doesNotMatch(response, /price_minor/);
-  assert.doesNotMatch(response, /customer_id/);
+  assert.ok(response.includes("access_token: token"));
+  assert.ok(response.includes("appointment_id: created.appointment_id"));
+  assert.ok(!response.includes("price_minor"));
+  assert.ok(!response.includes("customer_id"));
 });
