@@ -55,6 +55,21 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "BOOKING_PAUSED" }, { status: 403 });
   }
 
+  const { data: service, error: serviceError } = await admin
+    .from("services")
+    .select("duration_minutes")
+    .eq("id", parsed.data.service_id)
+    .eq("business_id", businessSettings.id)
+    .eq("is_active", true)
+    .maybeSingle();
+
+  if (serviceError) {
+    return NextResponse.json({ error: "SERVER_ERROR" }, { status: 500 });
+  }
+  if (!service) {
+    return NextResponse.json({ error: "SERVICE_NOT_FOUND" }, { status: 404 });
+  }
+
   const startInstant = new Date(parsed.data.start_at);
   const localDate = getLocalDateString(startInstant, businessSettings.timezone);
   const localTimeParts = Object.fromEntries(
@@ -69,6 +84,35 @@ export async function POST(request: NextRequest) {
   try {
     const canonicalInstant = localDateTimeToUtcMs(localDate, localMinutes, businessSettings.timezone);
     if (canonicalInstant !== startInstant.getTime()) {
+      return NextResponse.json({ error: "VALIDATION" }, { status: 400 });
+    }
+  } catch {
+    return NextResponse.json({ error: "VALIDATION" }, { status: 400 });
+  }
+
+  // The service duration is elapsed time. Its derived end instant must also
+  // map to exactly one salon-local minute; fall-back DST can make that wall
+  // time ambiguous even when the requested start is valid.
+  const endInstant = new Date(startInstant.getTime() + service.duration_minutes * 60_000);
+  const endParts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone: businessSettings.timezone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).formatToParts(endInstant).map((part) => [part.type, part.value])
+  );
+  const endLocalDate = `${endParts.year}-${endParts.month}-${endParts.day}`;
+  if (endLocalDate !== localDate) {
+    return NextResponse.json({ error: "CROSS_MIDNIGHT_NOT_SUPPORTED" }, { status: 400 });
+  }
+  const endLocalMinutes = Number(endParts.hour) * 60 + Number(endParts.minute);
+  try {
+    const canonicalEnd = localDateTimeToUtcMs(endLocalDate, endLocalMinutes, businessSettings.timezone);
+    if (canonicalEnd !== endInstant.getTime()) {
       return NextResponse.json({ error: "VALIDATION" }, { status: 400 });
     }
   } catch {
