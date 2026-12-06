@@ -14,7 +14,9 @@ type Appointment = {
 type Message = { id: string; sender_role: "customer" | "business" | "staff"; body: string; created_at: string };
 
 export default function CustomerAppointmentsPage() {
-  const [token, setToken] = useState("");
+  const [token] = useState(() => typeof window === "undefined"
+    ? ""
+    : new URLSearchParams(window.location.search).get("token") || "");
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
   const [businessName, setBusinessName] = useState("Appointly");
@@ -26,39 +28,45 @@ export default function CustomerAppointmentsPage() {
   const [refresh, setRefresh] = useState(0);
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const fromUrl = params.get("token") || "";
-    if (fromUrl) {
+    if (new URLSearchParams(window.location.search).has("token")) {
       window.history.replaceState({}, "", window.location.pathname);
-      setToken(fromUrl);
     }
   }, []);
 
-  const load = useCallback(async () => {
-    try {
-      const res = await fetch("/api/customer/portal", {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-        cache: "no-store",
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error("Keçid etibarsızdır və ya müddəti bitib.");
-      setAppointments(json.appointments || []);
-      setMessages(json.messages || []);
-      setBusinessName(json.business?.name || "Appointly");
-      setTimezone(json.business?.timezone || "Asia/Baku");
-      setError("");
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Məlumat yüklənmədi.");
-    } finally {
-      setLoading(false);
-    }
+  const fetchPortal = useCallback(async () => {
+    const res = await fetch("/api/customer/portal", {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      cache: "no-store",
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error("Keçid etibarsızdır və ya müddəti bitib.");
+    return json;
   }, [token]);
 
   useEffect(() => {
-    load();
-    const timer = window.setInterval(load, 7000);
-    return () => window.clearInterval(timer);
-  }, [token, load, refresh]);
+    let active = true;
+    const syncPortal = async () => {
+      try {
+        const json = await fetchPortal();
+        if (!active) return;
+        setAppointments(json.appointments || []);
+        setMessages(json.messages || []);
+        setBusinessName(json.business?.name || "Appointly");
+        setTimezone(json.business?.timezone || "Asia/Baku");
+        setError("");
+      } catch (e) {
+        if (active) setError(e instanceof Error ? e.message : "Məlumat yüklənmədi.");
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    void syncPortal();
+    const timer = window.setInterval(() => { void syncPortal(); }, 7000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [fetchPortal, refresh]);
 
   const sortedAppointments = useMemo(
     () => [...appointments].sort((a, b) => b.start_at.localeCompare(a.start_at)),
