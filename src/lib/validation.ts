@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-const salonAssetUrlSchema = z.string().trim().url().max(2048).refine((value) => {
+export const salonAssetUrlSchema = z.string().trim().url().max(2048).refine((value) => {
   try {
     const configuredUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     if (!configuredUrl) return false;
