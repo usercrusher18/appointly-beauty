@@ -172,6 +172,7 @@ test("customer portal access requires a separately verified capability", () => {
   const booking = fs.readFileSync("src/app/api/public/book/route.ts", "utf8");
   const ui = fs.readFileSync("src/components/PublicBookingFlow.tsx", "utf8");
   assert.ok(helper.includes('.eq("verified_at", true)'));
+  assert.ok(!helper.includes("createCustomerAccessToken"));
   assert.ok(!booking.includes("createCustomerAccessToken"));
   assert.ok(!booking.includes("customer_portal_tokens"));
   assert.ok(!ui.includes("/my-appointments?token="));
