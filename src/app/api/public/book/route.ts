@@ -102,7 +102,7 @@ export async function POST(request: NextRequest) {
       customer_id: appointment.customer_id,
       assigned_staff_id: appointment.staff_id,
       last_message_at: new Date().toISOString(),
-    }, { onConflict: "business_id,customer_id" });
+    }, { onConflict: "business_id,customer_id", ignoreDuplicates: true });
   if (conversationError) {
     console.error("[PUBLIC BOOKING] Conversation initialization failed:", conversationError.message);
   }
