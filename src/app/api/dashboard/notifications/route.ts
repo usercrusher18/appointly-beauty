@@ -1,3 +1,4 @@
+import { readJsonBody } from "@/lib/http";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getAuthenticatedBusiness } from "@/lib/auth-business";
@@ -27,7 +28,14 @@ export async function PATCH(request: NextRequest) {
   const ctx = await getAuthenticatedBusiness();
   if (!ctx) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
 
-  const body = await request.json().catch(() => null);
+  const bodyResult = await readJsonBody(request);
+  if (!bodyResult.ok) {
+    return NextResponse.json(
+      { error: bodyResult.status === 413 ? "PAYLOAD_TOO_LARGE" : "VALIDATION" },
+      { status: bodyResult.status, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+  const body = bodyResult.data;
   const parsed = notificationIdSchema.safeParse(body?.id);
   if (!parsed.success) return NextResponse.json({ error: "VALIDATION" }, { status: 400 });
 
