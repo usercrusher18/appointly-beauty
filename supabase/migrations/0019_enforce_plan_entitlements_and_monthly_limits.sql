@@ -76,7 +76,7 @@ DECLARE
   v_month_start TIMESTAMPTZ;
   v_next_month_start TIMESTAMPTZ;
 BEGIN
-  IF NEW.status NOT IN ('pending', 'confirmed') THEN
+  IF NEW.status = 'cancelled' THEN
     RETURN NEW;
   END IF;
 
@@ -137,7 +137,7 @@ BEGIN
     RETURN NEW;
   END IF;
 
-  IF TG_OP = 'UPDATE' AND OLD.is_active THEN
+  IF TG_OP = 'UPDATE' AND OLD.is_active AND OLD.business_id = NEW.business_id THEN
     RETURN NEW;
   END IF;
 
@@ -182,7 +182,7 @@ $$;
 
 DROP TRIGGER IF EXISTS trg_enforce_staff_plan_limit ON public.staff;
 CREATE TRIGGER trg_enforce_staff_plan_limit
-  BEFORE INSERT OR UPDATE OF is_active ON public.staff
+  BEFORE INSERT OR UPDATE OF is_active, business_id ON public.staff
   FOR EACH ROW
   EXECUTE FUNCTION public.enforce_staff_plan_limit();
 
