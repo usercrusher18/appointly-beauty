@@ -192,3 +192,8 @@ test("supports exact minute-level booking times such as 14:22", () => {
   assert.ok(exactSlot, "14:22 should be available when the calendar is free");
   assert.equal(new Date(exactSlot.endAtIso).getTime() - new Date(exactSlot.startAtIso).getTime(), 30 * 60_000);
 });
+
+test("converts manual salon-local appointment time using the salon timezone", () => {
+  const timestamp = localDateTimeToUtcMs("2026-12-07", 14 * 60 + 22, "Asia/Baku");
+  assert.equal(new Date(timestamp).toISOString(), "2026-12-07T10:22:00.000Z");
+});
