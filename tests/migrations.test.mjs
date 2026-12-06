@@ -164,3 +164,10 @@ test("0012 keeps payment state server-owned and queues customer email reminders 
   assert.match(sql, /queue_reminders_after_customer_email_update/);
   assert.match(sql, /email_reminders_enabled BOOLEAN NOT NULL DEFAULT false/);
 });
+
+
+test("0013 revokes legacy unverified portal tokens and defaults all tokens to unverified", () => {
+  const sql = fs.readFileSync(path.join(migrationsDir, "0013_revoke_unverified_customer_portal_tokens.sql"), "utf8");
+  assert.match(sql, /ADD COLUMN IF NOT EXISTS verified_at BOOLEAN NOT NULL DEFAULT false/);
+  assert.match(sql, /UPDATE public\.customer_portal_tokens[\s\S]*?SET revoked_at = COALESCE\(revoked_at, now\(\)\)/);
+});
