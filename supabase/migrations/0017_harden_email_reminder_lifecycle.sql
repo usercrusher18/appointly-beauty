@@ -1,7 +1,7 @@
 -- 0017_harden_email_reminder_lifecycle.sql
 -- Cancel queued reminders when a customer's email is removed. When reminder
 -- settings are re-enabled, reset retry state so exhausted jobs can run again.
--- Replace functions directly instead of editing pg_get_functiondef text: this
+-- Replace functions directly instead of editing generated function-definition text: this
 -- remains stable across PostgreSQL formatting/version differences.
 
 CREATE OR REPLACE FUNCTION public.queue_reminders_after_customer_email_update()
