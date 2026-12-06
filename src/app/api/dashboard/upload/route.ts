@@ -28,7 +28,8 @@ export async function POST(request: NextRequest) {
   const { supabase, business } = ctx;
   const formData = await request.formData().catch(() => null);
   const file = formData?.get("file");
-  const folder = formData?.get("folder") === "logos" ? "logos" : "staff-avatars";
+  const requestedFolder = formData?.get("folder");
+  const folder = requestedFolder === "logos" || requestedFolder === "covers" ? requestedFolder : "staff-avatars";
 
   if (!(file instanceof File)) {
     return NextResponse.json({ error: "VALIDATION" }, { status: 400 });
