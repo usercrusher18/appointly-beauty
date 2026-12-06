@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { getAuthenticatedBusiness } from "@/lib/auth-business";
 import { getDictionary, LANGUAGE_COOKIE_NAME, resolveLanguage } from "@/lib/i18n";
 import { formatMinorCurrency } from "@/lib/currency";
+import { getLocalDateString, localDateTimeToUtcMs } from "@/lib/booking/availability";
 
 export default async function DashboardOverviewPage() {
   const ctx = await getAuthenticatedBusiness();
@@ -14,18 +15,39 @@ export default async function DashboardOverviewPage() {
   const { supabase, business } = ctx;
 
   const now = new Date();
-  const todayStart = new Date(now);
-  todayStart.setHours(0, 0, 0, 0);
-  const todayEnd = new Date(now);
-  todayEnd.setHours(23, 59, 59, 999);
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-  const weekStart = new Date(todayStart);
-  weekStart.setDate(weekStart.getDate() - 6);
+  const todayDate = getLocalDateString(now, business.timezone);
+  const [todayYear, todayMonth, todayDay] = todayDate.split("-").map(Number);
+  const todayCalendarDate = new Date(Date.UTC(todayYear, todayMonth - 1, todayDay));
+  const tomorrowCalendarDate = new Date(todayCalendarDate);
+  tomorrowCalendarDate.setUTCDate(tomorrowCalendarDate.getUTCDate() + 1);
+  const tomorrowDate = tomorrowCalendarDate.toISOString().slice(0, 10);
+  const weekStartCalendarDate = new Date(todayCalendarDate);
+  weekStartCalendarDate.setUTCDate(weekStartCalendarDate.getUTCDate() - 6);
+  const weekStartDate = weekStartCalendarDate.toISOString().slice(0, 10);
+
+  const monthParts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: business.timezone,
+      year: "numeric",
+      month: "2-digit",
+    }).formatToParts(now).map((part) => [part.type, part.value])
+  );
+  const year = Number(monthParts.year);
+  const month = Number(monthParts.month);
+  const monthStartDate = `${year}-${String(month).padStart(2, "0")}-01`;
+  const nextMonthDate = month === 12
+    ? `${year + 1}-01-01`
+    : `${year}-${String(month + 1).padStart(2, "0")}-01`;
+  const monthStart = new Date(localDateTimeToUtcMs(monthStartDate, 0, business.timezone));
+  const nextMonthStart = new Date(localDateTimeToUtcMs(nextMonthDate, 0, business.timezone));
+  const todayStart = new Date(localDateTimeToUtcMs(todayDate, 0, business.timezone));
+  const todayEnd = new Date(localDateTimeToUtcMs(tomorrowDate, 0, business.timezone));
+  const weekStart = new Date(localDateTimeToUtcMs(weekStartDate, 0, business.timezone));
 
   const [
-    { data: appointments },
-    { count: totalCustomers },
-    { count: activeStaff },
+    { data: appointments, error: appointmentsError },
+    { count: totalCustomers, error: customersError },
+    { count: activeStaff, error: staffError },
   ] = await Promise.all([
     supabase
       .from("appointments")
@@ -44,18 +66,26 @@ export default async function DashboardOverviewPage() {
       .eq("is_active", true),
   ]);
 
+  if (appointmentsError || customersError || staffError) {
+    throw new Error("DASHBOARD_METRICS_UNAVAILABLE");
+  }
+
   const list = appointments || [];
-  const todayCount = list.filter((a) => {
-    const d = new Date(a.start_at);
-    return d >= todayStart && d <= todayEnd && a.status !== "cancelled";
-  }).length;
+  const todayCount = list.filter((a) =>
+    getLocalDateString(new Date(a.start_at), business.timezone) === todayDate
+    && a.status !== "cancelled"
+  ).length;
 
   const upcomingCount = list.filter(
     (a) => new Date(a.start_at) >= now && (a.status === "confirmed" || a.status === "pending")
   ).length;
 
-  const completedList = list.filter((a) => a.status === "completed");
-  const cancelledCount = list.filter((a) => a.status === "cancelled").length;
+  const monthlyList = list.filter((a) => {
+    const start = new Date(a.start_at).getTime();
+    return start >= monthStart.getTime() && start < nextMonthStart.getTime();
+  });
+  const completedList = monthlyList.filter((a) => a.status === "completed");
+  const cancelledCount = monthlyList.filter((a) => a.status === "cancelled").length;
   const monthlyRevenueMinor = completedList.reduce((acc, a) => acc + (a.price_minor || 0), 0);
 
   const kpis = [
@@ -63,7 +93,7 @@ export default async function DashboardOverviewPage() {
     { label: t.dashboard.upcomingAppointments, value: String(upcomingCount) },
     { label: t.dashboard.totalCustomers, value: String(totalCustomers ?? 0) },
     { label: t.dashboard.activeStaff, value: String(activeStaff ?? 0) },
-    { label: t.dashboard.monthlyAppointments, value: String(list.length) },
+    { label: t.dashboard.monthlyAppointments, value: String(monthlyList.length) },
     { label: t.dashboard.completedAppointments, value: String(completedList.length) },
     { label: t.dashboard.cancelledAppointments, value: String(cancelledCount) },
     { label: t.dashboard.monthlyRevenue, value: formatMinorCurrency(monthlyRevenueMinor, business.currency) },
@@ -72,9 +102,12 @@ export default async function DashboardOverviewPage() {
   // Weekly overview counts (last 7 days)
   const weeklyDays = Array.from({ length: 7 }, (_, i) => {
     const d = new Date(weekStart);
-    d.setDate(d.getDate() + i);
+    d.setUTCDate(d.getUTCDate() + i);
     const key = d.toISOString().slice(0, 10);
-    const count = list.filter((a) => a.start_at.slice(0, 10) === key && a.status !== "cancelled").length;
+    const count = list.filter((a) =>
+      getLocalDateString(new Date(a.start_at), business.timezone) === key
+      && a.status !== "cancelled"
+    ).length;
     return { key, label: key.slice(5), count };
   });
   const maxDayCount = Math.max(1, ...weeklyDays.map((d) => d.count));
