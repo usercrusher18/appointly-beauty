@@ -59,25 +59,34 @@ export default function AppointmentsPage() {
     const [apptJson, staffJson, svcJson, settingsJson] = await Promise.all([
       apptRes.json(), staffRes.json(), svcRes.json(), settingsRes.json(),
     ]);
+    if (!apptRes.ok || !staffRes.ok || !svcRes.ok || !settingsRes.ok) {
+      throw new Error("APPOINTMENTS_DATA_LOAD_FAILED");
+    }
     return { apptJson, staffJson, svcJson, settingsJson };
   }, [staffFilter, statusFilter]);
 
   const loadData = useCallback(async () => {
     setLoading(true);
-    const { apptJson, staffJson, svcJson, settingsJson } = await fetchData();
-    const timezone = typeof settingsJson.business?.timezone === "string" ? settingsJson.business.timezone : "Asia/Baku";
-    setBusinessTimezone(timezone);
-    if (!timezoneInitialized.current) {
-      const today = getLocalDateString(new Date(), timezone);
-      setSelectedDate(today);
-      setDateTimeLocal(`${today}T10:00`);
-      timezoneInitialized.current = true;
+    try {
+      const { apptJson, staffJson, svcJson, settingsJson } = await fetchData();
+      const timezone = typeof settingsJson.business?.timezone === "string" ? settingsJson.business.timezone : "Asia/Baku";
+      setBusinessTimezone(timezone);
+      if (!timezoneInitialized.current) {
+        const today = getLocalDateString(new Date(), timezone);
+        setSelectedDate(today);
+        setDateTimeLocal(`${today}T10:00`);
+        timezoneInitialized.current = true;
+      }
+      setAppointments(apptJson.appointments || []);
+      setStaffList(staffJson.staff || []);
+      setServices(svcJson.services || []);
+      setError(null);
+    } catch {
+      setError(t.common.errorGeneric);
+    } finally {
+      setLoading(false);
     }
-    setAppointments(apptJson.appointments || []);
-    setStaffList(staffJson.staff || []);
-    setServices(svcJson.services || []);
-    setLoading(false);
-  }, [fetchData]);
+  }, [fetchData, t.common.errorGeneric]);
 
   useEffect(() => {
     let active = true;
@@ -98,12 +107,14 @@ export default function AppointmentsPage() {
         setServices(svcJson.services || []);
         setLoading(false);
       } catch {
+        if (active) setError(t.common.errorGeneric);
+      } finally {
         if (active) setLoading(false);
       }
     };
     void syncData();
     return () => { active = false; };
-  }, [fetchData]);
+  }, [fetchData, t.common.errorGeneric]);
 
   const weekDates = useMemo(() => {
     const base = new Date(`${selectedDate}T00:00:00.000Z`);
@@ -130,54 +141,61 @@ export default function AppointmentsPage() {
   }, [appointments, businessTimezone, selectedDate, viewMode, weekDates]);
 
   const updateStatus = async (id: string, status: "completed" | "cancelled" | "no_show") => {
-    const response = await fetch("/api/dashboard/appointments", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, status }),
-    });
-    if (!response.ok) {
+    try {
+      const response = await fetch("/api/dashboard/appointments", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, status }),
+      });
+      if (!response.ok) throw new Error("APPOINTMENT_UPDATE_FAILED");
+      setFeedback(t.appointments.updateSuccess);
+      setTimeout(() => setFeedback(null), 2500);
+      await loadData();
+    } catch {
       setFeedback(t.common.errorGeneric);
       setTimeout(() => setFeedback(null), 3000);
-      return;
     }
-    setFeedback(t.appointments.updateSuccess);
-    setTimeout(() => setFeedback(null), 2500);
-    await loadData();
   };
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving) return;
     setSaving(true);
     setError(null);
-    const res = await fetch("/api/dashboard/appointments", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        service_id: serviceId,
-        staff_id: staffId || null,
-        customer_name: customerName,
-        customer_phone: customerPhone,
-        start_at: (() => {
-          const [date, time] = dateTimeLocal.split("T");
-          const [hours, minutes] = time.split(":").map(Number);
-          return new Date(localDateTimeToUtcMs(date, hours * 60 + minutes, businessTimezone)).toISOString();
-        })(),
-        notes: notes || null,
-      }),
-    });
-    setSaving(false);
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      setError(json.error === "CONFLICT" ? t.appointments.conflictError : json.error === "BOOKING_LIMIT_REACHED" ? t.appointments.bookingLimitReached : t.common.errorGeneric);
-      return;
+    try {
+      const res = await fetch("/api/dashboard/appointments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          service_id: serviceId,
+          staff_id: staffId || null,
+          customer_name: customerName,
+          customer_phone: customerPhone,
+          start_at: (() => {
+            const [date, time] = dateTimeLocal.split("T");
+            const [hours, minutes] = time.split(":").map(Number);
+            return new Date(localDateTimeToUtcMs(date, hours * 60 + minutes, businessTimezone)).toISOString();
+          })(),
+          notes: notes || null,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(json.error === "CONFLICT" ? t.appointments.conflictError : json.error === "BOOKING_LIMIT_REACHED" ? t.appointments.bookingLimitReached : t.common.errorGeneric);
+        return;
+      }
+      setShowCreate(false);
+      setCustomerName("");
+      setCustomerPhone("");
+      setNotes("");
+      setFeedback(t.appointments.createSuccess);
+      setTimeout(() => setFeedback(null), 3000);
+      await loadData();
+    } catch {
+      setError(t.common.errorGeneric);
+    } finally {
+      setSaving(false);
     }
-    setShowCreate(false);
-    setCustomerName("");
-    setCustomerPhone("");
-    setNotes("");
-    setFeedback(t.appointments.createSuccess);
-    setTimeout(() => setFeedback(null), 3000);
-    await loadData();
   };
 
   const statusLabel = (status: AppointmentRow["status"]) => {
