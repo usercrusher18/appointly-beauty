@@ -204,3 +204,11 @@ test("public booking requires minute-precision timestamps and validates real clo
   assert.match(validation, /\[01\]\\d\|2\[0-3\]/);
   assert.match(validation, /\[0-5\]\\d/);
 });
+
+
+test("public booking verifies the submitted instant round-trips to a unique salon-local minute", () => {
+  const route = fs.readFileSync("src/app/api/public/book/route.ts", "utf8");
+  assert.ok(route.includes("localDateTimeToUtcMs"));
+  assert.ok(route.includes("canonicalInstant !== startInstant.getTime()"));
+  assert.ok(route.includes("return NextResponse.json({ error: \"VALIDATION\" }, { status: 400 })"));
+});
