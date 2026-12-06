@@ -6,7 +6,25 @@ import { useLanguage } from "@/components/LanguageProvider";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { getLocalDateString } from "@/lib/booking/availability";
 import type { AvailabilitySlot } from "@/lib/booking/availability";
-import type { Business, PublicStaffProfile, Service } from "@/types/database";
+export type PublicBookingBusiness = {
+  slug: string;
+  name: string;
+  description: string | null;
+  logo_url: string | null;
+  cover_image_url: string | null;
+  brand_primary_color: string | null;
+  address: string | null;
+  timezone: string;
+  allow_customer_notes: boolean;
+};
+
+export type PublicBookingService = { id: string; name: string };
+export type PublicBookingStaff = {
+  id: string;
+  display_name: string;
+  bio: string | null;
+  avatar_url: string | null;
+};
 
 export function PublicBookingFlow({
   business,
@@ -14,9 +32,9 @@ export function PublicBookingFlow({
   staff,
   staffServices,
 }: {
-  business: Business;
-  services: Service[];
-  staff: PublicStaffProfile[];
+  business: PublicBookingBusiness;
+  services: PublicBookingService[];
+  staff: PublicBookingStaff[];
   staffServices: Array<{ staff_id: string; service_id: string }>;
 }) {
   const { t, lang } = useLanguage();
