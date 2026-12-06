@@ -48,14 +48,27 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "INVITE_FAILED" }, { status: 502 });
   }
 
-  const { error: updateError } = await admin.from("staff")
+  // Conditional linking prevents concurrent invite requests from overwriting
+  // each other's auth_user_id and leaving an orphaned account behind.
+  const { data: linkedStaff, error: updateError } = await admin.from("staff")
     .update({ auth_user_id: data.user.id })
     .eq("id", staff.id)
-    .eq("business_id", ctx.business.id);
-  if (updateError) {
-    console.error("[STAFF INVITE] Auth user created but staff link failed:", updateError.message);
-    return NextResponse.json({ error: "INVITE_LINK_FAILED" }, { status: 503, headers: { "Cache-Control": "no-store" } });
+    .eq("business_id", ctx.business.id)
+    .is("auth_user_id", null)
+    .select("id")
+    .maybeSingle();
+
+  if (updateError || !linkedStaff) {
+    const { error: cleanupError } = await admin.auth.admin.deleteUser(data.user.id);
+    if (cleanupError) {
+      console.error("[STAFF INVITE] Could not clean up unlinked auth user:", cleanupError.message);
+    }
+    if (updateError) {
+      console.error("[STAFF INVITE] Staff link failed:", updateError.message);
+      return NextResponse.json({ error: "INVITE_LINK_FAILED" }, { status: 503, headers: { "Cache-Control": "no-store" } });
+    }
+    return NextResponse.json({ error: "ALREADY_INVITED" }, { status: 409, headers: { "Cache-Control": "no-store" } });
   }
 
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
 }
