@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Plus, Upload, UserCheck, History } from "lucide-react";
+import Image from "next/image";
+import { isNextImageOptimizableUrl } from "@/lib/images";
 import { useLanguage } from "@/components/LanguageProvider";
 import { formatMinorCurrency } from "@/lib/currency";
 import type { Service, Staff, WorkingHours } from "@/types/database";
@@ -271,9 +273,12 @@ export default function StaffManagementPage() {
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3">
                     {member.avatar_url ? (
-                      <img
+                      <Image
                         src={member.avatar_url}
                         alt={member.display_name}
+                        width={48}
+                        height={48}
+                        unoptimized={!isNextImageOptimizableUrl(member.avatar_url)}
                         className="h-12 w-12 rounded-full object-cover"
                       />
                     ) : (
@@ -424,7 +429,7 @@ export default function StaffManagementPage() {
                 <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">{t.staff.avatar}</label>
                 <div className="flex items-center gap-3">
                   {avatarUrl && (
-                    <img src={avatarUrl} alt="Avatar preview" className="h-10 w-10 rounded-full object-cover" />
+                    <Image src={avatarUrl} alt="Avatar preview" width={40} height={40} unoptimized={!isNextImageOptimizableUrl(avatarUrl)} className="h-10 w-10 rounded-full object-cover" />
                   )}
                   <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[var(--border-subtle)] px-3 py-2 text-xs font-medium hover:bg-[var(--bg-muted)]">
                     <Upload className="h-3.5 w-3.5" />
