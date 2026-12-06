@@ -225,7 +225,7 @@ test("0019 removes the broad active-business read policy while retaining owner-o
   assert.match(initial, /CREATE POLICY "businesses_owner_all" ON public\.businesses/);
 });
 
-test("0020 enforces unique salon-local appointment start and end wall times in PostgreSQL", () => {
+test("0020 declares PostgreSQL guards for unique salon-local appointment boundaries (source-level check)", () => {
   const sql = fs.readFileSync(path.join(migrationsDir, "0020_enforce_unique_local_appointment_wall_times.sql"), "utf8");
   assert.match(sql, /CREATE OR REPLACE FUNCTION public\.is_unique_local_wall_time/);
   assert.match(sql, /generate_series/);
