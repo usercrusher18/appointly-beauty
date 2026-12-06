@@ -244,19 +244,13 @@ test("rejects invalid Gregorian calendar dates instead of normalizing them", () 
 });
 
 test("service-duration-derived end wall times remain valid across the 2026 New York DST changes", () => {
-  const springStart = localDateTimeToUtcMs("2026-03-08", 90, "America/New_York"); // 01:30 EST
-  const springEnd = springStart + 60 * 60_000;
-  assert.equal(new Date(springEnd).toISOString(), "2026-03-08T07:30:00.000Z");
-  assert.equal(localDateTimeToUtcMs("2026-03-08", 3 * 60 + 30, "America/New_York"), springEnd);
-
-  const fallStart = localDateTimeToUtcMs("2026-11-01", 30, "America/New_York"); // 00:30 EDT
-  const fallEnd = fallStart + 60 * 60_000;
-  assert.equal(
-    new Intl.DateTimeFormat("en-GB", {
-      timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-    }).format(new Date(fallEnd)),
-    "01:30"
+  // 01:30 + 60 wall-clock minutes would end at the nonexistent 02:30.
+  assert.throws(
+    () => localDateTimeToUtcMs("2026-03-08", 2 * 60 + 30, "America/New_York"),
+    /Nonexistent local time/
   );
+
+  // 00:30 + 60 wall-clock minutes would end at the repeated 01:30.
   assert.throws(
     () => localDateTimeToUtcMs("2026-11-01", 90, "America/New_York"),
     /Ambiguous local time/
@@ -273,7 +267,7 @@ test("availability includes spring-forward 01:30 + 60m but excludes fall-back 00
     leadTimeMinutes: 0, timeZone: "America/New_York",
     now: new Date("2026-03-07T12:00:00Z"), workingHours: hours, appointments: [],
   });
-  assert.ok(spring.some((slot) => slot.time === "01:30"));
+  assert.ok(!spring.some((slot) => slot.time === "01:30"));
 
   const fall = computeSingleCalendarSlots({
     dateStr: "2026-11-01", durationMinutes: 60, slotIntervalMinutes: 30,
