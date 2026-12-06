@@ -65,7 +65,6 @@ export async function POST(request: NextRequest) {
   });
 
   if (error) {
-    // PostgreSQL exclusion_violation (23P01) -> concurrent double booking
     if (error.code === "23P01") {
       return NextResponse.json({ error: "CONFLICT" }, { status: 409 });
     }
@@ -96,12 +95,16 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "SERVER_ERROR" }, { status: 500 });
   }
 
+  // Email is optional. The customer-email trigger schedules a reminder only when
+  // the salon has explicitly enabled reminders in its settings.
   if (parsed.data.customer_email) {
     const { error: emailError } = await admin.from("customers")
       .update({ email: parsed.data.customer_email.trim(), updated_at: new Date().toISOString() })
       .eq("id", appointment.customer_id)
       .eq("business_id", appointment.business_id);
-    if (emailError) console.error("[PUBLIC BOOKING] Customer email update failed:", emailError.message);
+    if (emailError) {
+      console.error("[PUBLIC BOOKING] Customer email update failed:", emailError.message);
+    }
   }
 
   const { token, tokenHash } = createCustomerAccessToken();
@@ -125,88 +128,6 @@ export async function POST(request: NextRequest) {
       last_message_at: new Date().toISOString(),
     }, { onConflict: "business_id,customer_id" });
   if (conversationError) {
-    console.error("[PUBLIC BOOKING] Conversation initialization failed:", conversationError.message);
-  }
-
-  return NextResponse.json({
-    booking: {
-      appointment_id: created.appointment_id,
-      assigned_staff_id: created.assigned_staff_id,
-      start_at: created.start_at,
-      end_at: created.end_at,
-      status: created.status,
-    },
-    access_token: token,
-  }, { status: 201 });
-}
-
-/* duplicate-block-marker */
-  if (appointmentError || !appointment) {
-    return NextResponse.json({ error: "SERVER_ERROR" }, { status: 500 });
-  }
-
-  const { token, tokenHash } = createCustomerAccessToken();
-  const expiresAt = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString();
-  const { error: tokenError } = await admin.from("customer_portal_tokens").insert({
-    token_hash: tokenHash,
-    business_id: appointment.business_id,
-    customer_id: appointment.customer_id,
-    expires_at: expiresAt,
-  });
-  if (tokenError) {
-    return NextResponse.json({ error: "SERVER_ERROR" }, { status: 500 });
-  }
-
-  const { error: conversationError } = await admin
-    .from("customer_conversations")
-    .upsert({
-      business_id: appointment.business_id,
-      customer_id: appointment.customer_id,
-      assigned_staff_id: appointment.staff_id,
-      last_message_at: new Date().toISOString(),
-    }, { onConflict: "business_id,customer_id" });
-  if (conversationError) {
-    // The booking and access token remain valid; the conversation is created on first message.
-    console.error("[PUBLIC BOOKING] Conversation initialization failed:", conversationError.message);
-  }
-
-  return NextResponse.json({
-    booking: {
-      appointment_id: created.appointment_id,
-      assigned_staff_id: created.assigned_staff_id,
-      start_at: created.start_at,
-      end_at: created.end_at,
-      status: created.status,
-    },
-    access_token: token,
-  }, { status: 201 });
-}
-  if (appointmentError || !appointment) {
-    return NextResponse.json({ error: "SERVER_ERROR" }, { status: 500 });
-  }
-
-  const { token, tokenHash } = createCustomerAccessToken();
-  const expiresAt = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString();
-  const { error: tokenError } = await admin.from("customer_portal_tokens").insert({
-    token_hash: tokenHash,
-    business_id: appointment.business_id,
-    customer_id: appointment.customer_id,
-    expires_at: expiresAt,
-  });
-  if (tokenError) {
-    return NextResponse.json({ error: "SERVER_ERROR" }, { status: 500 });
-  }
-
-  const { error: conversationError } = await admin
-    .from("customer_conversations")
-    .upsert({
-      business_id: appointment.business_id,
-      customer_id: appointment.customer_id,
-      assigned_staff_id: appointment.staff_id,
-      last_message_at: new Date().toISOString(),
-    }, { onConflict: "business_id,customer_id" });
-  if (conversationError) {
-    // The booking and access token remain valid; the conversation is created on first message.
     console.error("[PUBLIC BOOKING] Conversation initialization failed:", conversationError.message);
   }
 
