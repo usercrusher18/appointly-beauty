@@ -4,5 +4,21 @@
 -- the server-only service-role client. Public clients must not query the
 -- businesses table directly: its rows include owner contact and internal data.
 
+-- Public booking pages and availability are served by server-side routes
+-- using a narrowly scoped service-role client. Anonymous browser clients do
+-- not need direct access to business, service, staff or schedule tables.
 DROP POLICY IF EXISTS businesses_public_read_active ON public.businesses;
+DROP POLICY IF EXISTS services_public_read_active ON public.services;
+DROP POLICY IF EXISTS business_working_hours_public_read ON public.business_working_hours;
+DROP POLICY IF EXISTS staff_working_hours_public_read ON public.staff_working_hours;
+DROP POLICY IF EXISTS staff_services_public_read ON public.staff_services;
+
 REVOKE ALL PRIVILEGES ON TABLE public.businesses FROM anon;
+REVOKE ALL PRIVILEGES ON TABLE public.services FROM anon;
+REVOKE ALL PRIVILEGES ON TABLE public.business_working_hours FROM anon;
+REVOKE ALL PRIVILEGES ON TABLE public.staff_working_hours FROM anon;
+REVOKE ALL PRIVILEGES ON TABLE public.staff_services FROM anon;
+REVOKE ALL PRIVILEGES ON TABLE public.staff FROM anon;
+REVOKE SELECT (id, business_id, display_name, bio, avatar_url, display_order, is_active)
+  ON TABLE public.staff FROM anon;
+REVOKE ALL PRIVILEGES ON public.public_staff_profiles FROM anon;
