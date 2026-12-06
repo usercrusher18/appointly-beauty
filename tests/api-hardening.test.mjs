@@ -264,3 +264,16 @@ test("public and customer routes await the shared distributed rate limiter using
     assert.ok(!route.includes('headers.get("x-forwarded-for")'));
   }
 });
+
+
+test("staff invitation awaits the shared rate limiter before sending an invite", () => {
+  const route = fs.readFileSync("src/app/api/dashboard/staff/invite/route.ts", "utf8");
+  assert.match(route, /if\s*\(!\(await checkRateLimit\(/);
+});
+
+test("public booking validates the service-duration-derived salon-local end time", () => {
+  const route = fs.readFileSync("src/app/api/public/book/route.ts", "utf8");
+  assert.match(route, /select\("duration_minutes"\)/);
+  assert.match(route, /const endInstant = new Date\(startInstant\.getTime\(\) \+ service\.duration_minutes/);
+  assert.match(route, /localDateTimeToUtcMs\(endLocalDate, endLocalMinutes, businessSettings\.timezone\)/);
+});
