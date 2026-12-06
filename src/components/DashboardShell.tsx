@@ -42,7 +42,7 @@ export function DashboardShell({
     { href: "/dashboard/staff", label: t.dashboard.staff, icon: UserCheck },
     { href: "/dashboard/services", label: t.dashboard.services, icon: Scissors },
     { href: "/dashboard/customers", label: t.dashboard.customers, icon: Users },
-    { href: "/dashboard/messages", label: "Mesajlar", icon: Users },
+    { href: "/dashboard/messages", label: t.dashboard.messages, icon: Users },
     { href: "/dashboard/settings", label: t.dashboard.settings, icon: Settings },
   ];
 
