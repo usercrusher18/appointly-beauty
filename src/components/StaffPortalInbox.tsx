@@ -19,20 +19,26 @@ export function StaffPortalInbox() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
 
+  const fetchInbox = useCallback(async () => {
+    const auth = await createClient().auth.getSession();
+    if (!auth.data.session) {
+      router.replace("/login?next=/staff-portal");
+      return null;
+    }
+    const res = await fetch("/api/staff-portal/messages", { cache: "no-store" });
+    const json = await res.json();
+    if (res.status === 401) {
+      router.replace("/login?next=/staff-portal");
+      return null;
+    }
+    if (!res.ok) throw new Error("Söhbətlər yüklənmədi.");
+    return json;
+  }, [router]);
+
   const load = useCallback(async () => {
     try {
-      const auth = await createClient().auth.getSession();
-      if (!auth.data.session) {
-        router.replace("/login?next=/staff-portal");
-        return;
-      }
-      const res = await fetch("/api/staff-portal/messages", { cache: "no-store" });
-      const json = await res.json();
-      if (res.status === 401) {
-        router.replace("/login?next=/staff-portal");
-        return;
-      }
-      if (!res.ok) throw new Error("Söhbətlər yüklənmədi.");
+      const json = await fetchInbox();
+      if (!json) return;
       setStaffName(json.staff || "");
       setBusinessName(json.business || "");
       setConversations(json.conversations || []);
@@ -44,13 +50,33 @@ export function StaffPortalInbox() {
     } finally {
       setLoading(false);
     }
-  }, [router]);
+  }, [fetchInbox]);
 
   useEffect(() => {
-    load();
-    const timer = window.setInterval(load, 7000);
-    return () => window.clearInterval(timer);
-  }, [load]);
+    let active = true;
+    const syncInbox = async () => {
+      try {
+        const json = await fetchInbox();
+        if (!active || !json) return;
+        setStaffName(json.staff || "");
+        setBusinessName(json.business || "");
+        setConversations(json.conversations || []);
+        setMessages(json.messages || []);
+        setSelectedId((current) => current || json.conversations?.[0]?.id || "");
+        setError("");
+      } catch (e) {
+        if (active) setError(e instanceof Error ? e.message : "Xəta baş verdi.");
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    void syncInbox();
+    const timer = window.setInterval(() => { void syncInbox(); }, 7000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [fetchInbox]);
 
   const active = conversations.find((c) => c.id === selectedId) || null;
   const visibleMessages = useMemo(() => messages.filter((m) => m.conversation_id === selectedId), [messages, selectedId]);
