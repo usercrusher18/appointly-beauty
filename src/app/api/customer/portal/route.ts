@@ -57,7 +57,7 @@ export async function GET(request: NextRequest) {
     appointments: appointments || [],
     conversation: conversation ? { id: conversation.id, staff: conversation.staff } : null,
     messages,
-  });
+  }, { headers: { "Cache-Control": "private, no-store" } });
   response.cookies.set("appointly_customer_access", getToken(request), {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
