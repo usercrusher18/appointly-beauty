@@ -22,7 +22,11 @@ export async function GET(request: NextRequest) {
   if (!access) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
 
   const admin = createAdminSupabaseClient();
-  const [{ data: business }, { data: appointments }, { data: conversation }] = await Promise.all([
+  const [
+    { data: business, error: businessError },
+    { data: appointments, error: appointmentsError },
+    { data: conversation, error: conversationError },
+  ] = await Promise.all([
     admin.from("businesses").select("name, timezone").eq("id", access.business_id).maybeSingle(),
     admin.from("appointments")
       .select("id, start_at, end_at, status, service:services(name), staff:staff(display_name)")
@@ -32,9 +36,13 @@ export async function GET(request: NextRequest) {
     admin.from("customer_conversations").select("id, assigned_staff_id, staff:staff(display_name)")
       .eq("business_id", access.business_id).eq("customer_id", access.customer_id).maybeSingle(),
   ]);
+  if (businessError || appointmentsError || conversationError) {
+    return NextResponse.json({ error: "SERVER_ERROR" }, { status: 503, headers: { "Cache-Control": "no-store" } });
+  }
+
   let messages: unknown[] = [];
   if (conversation?.id) {
-    const { data } = await admin.from("customer_messages")
+    const { data, error: messagesError } = await admin.from("customer_messages")
       .select("id, sender_role, body, created_at")
       .eq("conversation_id", conversation.id)
       .order("created_at", { ascending: false })
