@@ -102,6 +102,7 @@ export const en = {
     forgotSubtitle: "Enter your email and we will send you a reset link",
     onboardingTitle: "Complete your salon profile",
     onboardingSubtitle: "Essential details for your public booking page",
+    slugTaken: "This booking URL is already in use. Choose another name.",
     email: "Email",
     password: "Password",
     fullName: "Full name",
