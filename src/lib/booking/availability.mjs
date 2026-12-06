@@ -58,13 +58,18 @@ export function minutesToTime(totalMinutes) {
  * @returns {number}
  */
 export function localDateTimeToUtcMs(dateStr, minutesFromMidnight, timeZone = "Asia/Baku") {
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(dateStr)
+    || !Number.isInteger(minutesFromMidnight)
+    || minutesFromMidnight < 0
+    || minutesFromMidnight >= 24 * 60) {
+    throw new Error("Invalid local date/time");
+  }
+
   const [year, month, day] = dateStr.split("-").map(Number);
   const hours = Math.floor(minutesFromMidnight / 60);
   const mins = minutesFromMidnight % 60;
-
-  // Initial guess in UTC
   const utcGuess = Date.UTC(year, month - 1, day, hours, mins, 0, 0);
-  const dtf = new Intl.DateTimeFormat("en-US", {
+  const formatter = new Intl.DateTimeFormat("en-CA", {
     timeZone,
     year: "numeric",
     month: "2-digit",
@@ -72,25 +77,56 @@ export function localDateTimeToUtcMs(dateStr, minutesFromMidnight, timeZone = "A
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit",
-    hour12: false,
+    hourCycle: "h23",
   });
 
-  const parts = Object.fromEntries(
-    dtf.formatToParts(new Date(utcGuess)).map((p) => [p.type, p.value])
+  const getZonedParts = (instantMs) => Object.fromEntries(
+    formatter.formatToParts(new Date(instantMs)).map((part) => [part.type, part.value])
   );
-  const zonedHour = parts.hour === "24" ? 0 : Number(parts.hour);
-  const zonedAsUtc = Date.UTC(
-    Number(parts.year),
-    Number(parts.month) - 1,
-    Number(parts.day),
-    zonedHour,
-    Number(parts.minute),
-    Number(parts.second),
-    0
-  );
+  const desired = { year, month, day, hour: hours, minute: mins };
+  const offsets = new Set();
 
-  const offsetMs = zonedAsUtc - utcGuess;
-  return utcGuess - offsetMs;
+  // Sample both sides of nearby offset transitions. A single offset guess is
+  // insufficient around daylight-saving gaps and repeated wall-clock times.
+  for (const deltaHours of [-36, -24, -12, 0, 12, 24, 36]) {
+    const sampleMs = utcGuess + deltaHours * 60 * 60_000;
+    const parts = getZonedParts(sampleMs);
+    const zonedAsUtc = Date.UTC(
+      Number(parts.year),
+      Number(parts.month) - 1,
+      Number(parts.day),
+      Number(parts.hour),
+      Number(parts.minute),
+      Number(parts.second),
+      0
+    );
+    offsets.add(zonedAsUtc - sampleMs);
+  }
+
+  const candidates = [];
+  for (const offsetMs of offsets) {
+    const candidateMs = utcGuess - offsetMs;
+    const parts = getZonedParts(candidateMs);
+    if (
+      Number(parts.year) === desired.year
+      && Number(parts.month) === desired.month
+      && Number(parts.day) === desired.day
+      && Number(parts.hour) === desired.hour
+      && Number(parts.minute) === desired.minute
+      && Number(parts.second) === 0
+    ) {
+      candidates.push(candidateMs);
+    }
+  }
+
+  const uniqueCandidates = [...new Set(candidates)];
+  if (uniqueCandidates.length === 0) {
+    throw new Error("Nonexistent local time in timezone");
+  }
+  if (uniqueCandidates.length > 1) {
+    throw new Error("Ambiguous local time in timezone");
+  }
+  return uniqueCandidates[0];
 }
 
 /**
@@ -167,8 +203,19 @@ export function computeSingleCalendarSlots({
       }
     }
 
-    const startMs = localDateTimeToUtcMs(dateStr, startMin, timeZone);
-    const endMs = startMs + durationMinutes * 60_000;
+    let startMs;
+    let endMs;
+    try {
+      startMs = localDateTimeToUtcMs(dateStr, startMin, timeZone);
+      // Also validate the local end wall-time. This excludes appointments
+      // whose elapsed duration crosses a DST gap or repeated-hour ambiguity.
+      endMs = localDateTimeToUtcMs(dateStr, endMin, timeZone);
+    } catch {
+      continue;
+    }
+    if (endMs - startMs !== durationMinutes * 60_000) {
+      continue;
+    }
 
     if (startMs < minAllowedMs) {
       continue;
