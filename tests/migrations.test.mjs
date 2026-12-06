@@ -24,6 +24,7 @@ test("all SQL migrations exist and preserve additive structure", () => {
     "0014_protect_existing_customer_identity.sql",
     "0015_revoke_anon_business_access.sql",
     "0016_enforce_minute_precision.sql",
+    "0017_harden_email_reminder_lifecycle.sql",
   ]);
 });
 
@@ -194,4 +195,12 @@ test("0016 enforces minute-precision appointment timestamps at the database laye
   const sql = fs.readFileSync(path.join(migrationsDir, "0016_enforce_minute_precision.sql"), "utf8");
   assert.match(sql, /date_trunc\('minute', start_at\) = start_at/);
   assert.match(sql, /date_trunc\('minute', end_at\) = end_at/);
+});
+
+
+test("0017 cancels reminders when customer email is removed and resets exhausted retries", () => {
+  const sql = fs.readFileSync(path.join(migrationsDir, "0017_harden_email_reminder_lifecycle.sql"), "utf8");
+  assert.match(sql, /status = 'cancelled'/);
+  assert.match(sql, /attempt_count = 0/);
+  assert.match(sql, /CUSTOMER_EMAIL_REMINDER_PATCH_FAILED/);
 });
