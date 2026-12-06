@@ -144,3 +144,15 @@ test("staff chat API scopes every conversation to the authenticated assigned sta
   assert.ok(invite.includes("inviteUserByEmail"));
   assert.ok(invite.includes("getAuthenticatedBusiness()"));
 });
+
+test("public booking page serializes only customer-safe business, service, and staff fields", () => {
+  const page = fs.readFileSync("src/app/book/[slug]/page.tsx", "utf8");
+  const flow = fs.readFileSync("src/components/PublicBookingFlow.tsx", "utf8");
+  assert.ok(page.includes('.select("id, name")'));
+  assert.ok(!page.includes("duration_minutes"));
+  assert.ok(!page.includes("price_minor"));
+  assert.ok(page.includes("satisfies PublicBookingBusiness"));
+  assert.ok(flow.includes("PublicBookingService[]"));
+  assert.ok(!flow.includes("duration_minutes"));
+  assert.ok(!flow.includes("price_minor"));
+});
