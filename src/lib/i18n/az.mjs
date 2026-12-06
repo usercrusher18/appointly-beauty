@@ -170,6 +170,7 @@ export const az = {
     createSuccess: "Randevu uğurla yaradıldı.",
     updateSuccess: "Randevu yeniləndi.",
     conflictError: "Bu ustanın seçilmiş saatda artıq aktiv randevusu var.",
+    bookingLimitReached: "Salonun cari ay üçün randevu limiti dolub. Planı yoxlayın.",
   },
   staff: {
     title: "Ustalar",
@@ -201,6 +202,7 @@ export const az = {
     inviteSent: "Dəvət e-poçtu göndərildi.",
     inviteEmailRequired: "Əvvəlcə usta üçün e-poçt əlavə edin",
     inviteFailed: "Dəvət göndərilmədi. E-poçt xidmətini və ünvanı yoxlayın.",
+    staffLimitReached: "Cari planınızın aktiv usta limiti dolub. Planı yüksəldin və ya mövcud ustalardan birini deaktiv edin.",
   },
   services: {
     title: "Xidmətlər",
@@ -279,6 +281,7 @@ export const az = {
       MAX_ADVANCE_DAYS_EXCEEDED: "Seçilmiş tarix icazə verilən maksimum gün limitindən kənardır.",
       CONFLICT: "Təəssüf ki, bu saat indicə tutuldu. Başqa saat seçin.",
       RATE_LIMITED: "Çox sayda sorğu göndərildi. Bir az sonra yenidən cəhd edin.",
+      SERVICE_TEMPORARILY_UNAVAILABLE: "Rezervasiya xidməti müvəqqəti əlçatan deyil. Bir az sonra yenidən cəhd edin.",
       VALIDATION: "Zəhmət olmasa bütün tələb olunan sahələri düzgün doldurun.",
     },
   },
