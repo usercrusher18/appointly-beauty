@@ -19,16 +19,17 @@ export async function GET() {
   const ids = (conversations || []).map((c) => c.id);
   let messages: Array<{ id: string; conversation_id: string; sender_role: string; body: string; created_at: string }> = [];
   if (ids.length) {
-    const { data } = await admin.from("customer_messages")
+    const { data, error: messagesError } = await admin.from("customer_messages")
       .select("id, conversation_id, sender_role, body, created_at")
       .in("conversation_id", ids)
       .order("created_at", { ascending: false })
       .limit(500);
+    if (messagesError) return NextResponse.json({ error: "SERVER_ERROR" }, { status: 503, headers: { "Cache-Control": "private, no-store" } });
     messages = (data || []).reverse();
     await admin.from("customer_messages").update({ read_at: new Date().toISOString() })
       .in("id", messages.map((message) => message.id)).eq("sender_role", "customer").is("read_at", null);
   }
-  return NextResponse.json({ conversations: conversations || [], messages, staff: ctx.staff.display_name, business: ctx.business.name });
+  return NextResponse.json({ conversations: conversations || [], messages, staff: ctx.staff.display_name, business: ctx.business.name }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
 export async function POST(request: NextRequest) {
@@ -52,11 +53,12 @@ export async function POST(request: NextRequest) {
   }
 
   const admin = createAdminSupabaseClient();
-  const { data: conversation } = await admin.from("customer_conversations")
+  const { data: conversation, error: conversationError } = await admin.from("customer_conversations")
     .select("id").eq("id", conversationId)
     .eq("business_id", ctx.business.id)
     .eq("assigned_staff_id", ctx.staff.id)
     .maybeSingle();
+  if (conversationError) return NextResponse.json({ error: "SERVER_ERROR" }, { status: 503, headers: { "Cache-Control": "no-store" } });
   if (!conversation) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
 
   const { data: created, error } = await admin.from("customer_messages")
@@ -68,5 +70,5 @@ export async function POST(request: NextRequest) {
     admin.from("customer_conversations").update({ last_message_at: created.created_at, updated_at: created.created_at }).eq("id", conversationId),
     admin.from("customer_messages").update({ read_at: new Date().toISOString() }).eq("conversation_id", conversationId).eq("sender_role", "customer").is("read_at", null),
   ]);
-  return NextResponse.json({ message: created }, { status: 201 });
+  return NextResponse.json({ message: created }, { status: 201, headers: { "Cache-Control": "no-store" } });
 }
