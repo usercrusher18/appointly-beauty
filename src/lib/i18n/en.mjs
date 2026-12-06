@@ -125,6 +125,7 @@ export const en = {
     staff: "Staff",
     services: "Services",
     customers: "Customers",
+    messages: "Messages",
     settings: "Settings",
     logout: "Log out",
     publicPage: "Public booking page",
