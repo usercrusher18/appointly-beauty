@@ -32,6 +32,8 @@ export interface Business {
   cancellation_policy: string | null;
   booking_enabled: boolean;
   allow_customer_notes: boolean;
+  email_reminders_enabled: boolean;
+  reminder_hours_before: number;
   phone: string | null;
   email: string | null;
   address: string | null;
