@@ -315,3 +315,31 @@ test("password recovery uses a dedicated reset page and updates passwords only t
   assert.ok(reset.includes("PASSWORD_RECOVERY"));
   assert.ok(signup.includes("minLength={10}"));
 });
+
+
+test("customer portal messaging and image uploads use fail-closed rate limits and bounded inputs", () => {
+  const portal = fs.readFileSync("src/app/api/customer/portal/route.ts", "utf8");
+  const portalPost = portal.slice(portal.indexOf("export async function POST"));
+  assert.ok(portalPost.includes("getTrustedClientIp(request)"));
+  assert.ok(portalPost.includes("await checkRateLimit("));
+  assert.ok(portalPost.includes('rateLimit === "unavailable"'));
+
+  const upload = fs.readFileSync("src/app/api/dashboard/upload/route.ts", "utf8");
+  assert.ok(upload.includes('import { checkRateLimit } from "@/lib/rate-limit"'));
+  assert.ok(upload.includes("await checkRateLimit("));
+  assert.ok(upload.includes("CONTENT_LENGTH_REQUIRED"));
+  assert.ok(upload.includes("matchesImageMagicBytes"));
+  assert.ok(upload.includes("MAX_SIZE_BYTES"));
+});
+
+test("private inbox endpoints do not silently return partial message history or cache personal data", () => {
+  const owner = fs.readFileSync("src/app/api/dashboard/messages/route.ts", "utf8");
+  const staff = fs.readFileSync("src/app/api/staff-portal/messages/route.ts", "utf8");
+  const customer = fs.readFileSync("src/app/api/customer/portal/route.ts", "utf8");
+  for (const route of [owner, staff]) {
+    assert.ok(route.includes("error: messagesError"));
+    assert.ok(route.includes('"Cache-Control": "private, no-store"'));
+  }
+  assert.ok(customer.includes("latestAppointmentError"));
+  assert.ok(customer.includes('"Cache-Control": "private, no-store"'));
+});
