@@ -147,6 +147,9 @@ export async function POST(request: NextRequest) {
     if (error.code === "23P01") {
       return NextResponse.json({ error: "CONFLICT" }, { status: 409 });
     }
+    if (error.message === "BOOKING_LIMIT_REACHED") {
+      return NextResponse.json({ error: "BOOKING_LIMIT_REACHED" }, { status: 409 });
+    }
     return NextResponse.json({ error: "SERVER_ERROR" }, { status: 500 });
   }
 
