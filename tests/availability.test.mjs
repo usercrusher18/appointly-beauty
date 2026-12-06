@@ -243,7 +243,7 @@ test("rejects invalid Gregorian calendar dates instead of normalizing them", () 
   );
 });
 
-test("service-duration-derived end wall times remain valid across the 2026 New York DST changes", () => {
+test("rejects nonexistent and repeated service-duration-derived end wall times across New York DST changes", () => {
   // 01:30 + 60 wall-clock minutes would end at the nonexistent 02:30.
   assert.throws(
     () => localDateTimeToUtcMs("2026-03-08", 2 * 60 + 30, "America/New_York"),
