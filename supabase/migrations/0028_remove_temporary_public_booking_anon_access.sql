@@ -33,3 +33,6 @@ REVOKE ALL PRIVILEGES ON public.public_staff_profiles FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION extensions.is_active_public_business(UUID)
   FROM PUBLIC, anon, authenticated;
 DROP FUNCTION IF EXISTS extensions.is_active_public_business(UUID);
+
+-- The temporary RLS helper was the only reason anon needed schema visibility.
+REVOKE USAGE ON SCHEMA extensions FROM anon;
