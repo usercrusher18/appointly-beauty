@@ -4,11 +4,18 @@ import {
   computeSingleCalendarSlots,
   computeServiceAvailability,
   localDateTimeToUtcMs,
+  getLocalDateString,
 } from "../src/lib/booking/availability.mjs";
 
 const DATE = "2026-12-10"; // Thursday
 const TZ = "Asia/Baku";
 const NOW_BEFORE_DAY = new Date("2026-12-09T12:00:00Z");
+
+test("formats the current date in the business timezone instead of UTC", () => {
+  const instant = new Date("2026-12-06T20:30:00.000Z");
+  assert.equal(getLocalDateString(instant, "Asia/Baku"), "2026-12-07");
+  assert.equal(getLocalDateString(instant, "UTC"), "2026-12-06");
+});
 
 const baseHours = {
   is_open: true,
