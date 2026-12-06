@@ -14,6 +14,7 @@ test("all SQL migrations exist and preserve additive structure", () => {
     "0004_atomic_crud_rpcs.sql",
     "0005_customer_portal_and_private_messaging.sql",
     "0006_customer_conversation_staff_fk_cleanup.sql",
+    "0007_link_staff_accounts_to_chat.sql",
   ]);
 });
 
@@ -100,4 +101,11 @@ test("0005 customer portal migration keeps customer credentials and messages pri
 test("0006 only clears assigned_staff_id when staff is deleted", () => {
   const sql = fs.readFileSync(path.join(migrationsDir, "0006_customer_conversation_staff_fk_cleanup.sql"), "utf8");
   assert.match(sql, /ON DELETE SET NULL \(assigned_staff_id\)/);
+});
+
+test("0007 links staff to authenticated users and allows staff-authored chat messages", () => {
+  const sql = fs.readFileSync(path.join(migrationsDir, "0007_link_staff_accounts_to_chat.sql"), "utf8");
+  assert.match(sql, /auth_user_id UUID REFERENCES auth\.users\(id\)/);
+  assert.match(sql, /staff_auth_user_id_unique/);
+  assert.match(sql, /'customer', 'business', 'staff'/);
 });
