@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { getCustomerPortalAccess } from "@/lib/customer-portal";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkRateLimit, getTrustedClientIp } from "@/lib/rate-limit";
 
 function getToken(request: NextRequest) {
   return request.headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim()
@@ -10,7 +10,8 @@ function getToken(request: NextRequest) {
 }
 
 export async function GET(request: NextRequest) {
-  const ip = request.headers.get("x-real-ip")?.trim() || "unknown";
+  const ip = getTrustedClientIp(request);
+  if (!ip) return NextResponse.json({ error: "SERVICE_TEMPORARILY_UNAVAILABLE" }, { status: 503, headers: { "Retry-After": "60", "Cache-Control": "no-store" } });
   const rateLimit = await checkRateLimit(`portal:${ip}`, 90, 60_000);
   if (rateLimit === "limited") {
     return NextResponse.json({ error: "RATE_LIMITED" }, { status: 429, headers: { "Retry-After": "60", "Cache-Control": "no-store" } });
