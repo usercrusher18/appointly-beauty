@@ -26,6 +26,8 @@ test("all SQL migrations exist and preserve additive structure", () => {
     "0016_enforce_minute_precision.sql",
     "0017_harden_email_reminder_lifecycle.sql",
     "0018_distributed_api_rate_limits.sql",
+    "0019_remove_broad_authenticated_business_read.sql",
+    "0020_enforce_unique_local_appointment_wall_times.sql",
   ]);
 });
 
@@ -213,4 +215,22 @@ test("0018 stores shared atomic rate-limit counters and restricts the RPC to ser
   assert.match(sql, /ON CONFLICT \(key_hash\) DO UPDATE/);
   assert.match(sql, /REVOKE ALL ON FUNCTION public\.consume_api_rate_limit/);
   assert.match(sql, /TO service_role/);
+});
+
+
+test("0019 removes the broad active-business read policy while retaining owner-only access", () => {
+  const sql = fs.readFileSync(path.join(migrationsDir, "0019_remove_broad_authenticated_business_read.sql"), "utf8");
+  const initial = fs.readFileSync(path.join(migrationsDir, "0001_initial_schema.sql"), "utf8");
+  assert.match(sql, /DROP POLICY IF EXISTS "businesses_public_read_active" ON public\.businesses/);
+  assert.match(initial, /CREATE POLICY "businesses_owner_all" ON public\.businesses/);
+});
+
+test("0020 enforces unique salon-local appointment start and end wall times in PostgreSQL", () => {
+  const sql = fs.readFileSync(path.join(migrationsDir, "0020_enforce_unique_local_appointment_wall_times.sql"), "utf8");
+  assert.match(sql, /CREATE OR REPLACE FUNCTION public\.is_unique_local_wall_time/);
+  assert.match(sql, /generate_series/);
+  assert.match(sql, /count\(\*\) = 1/);
+  assert.match(sql, /CREATE OR REPLACE FUNCTION public\.enforce_appointment_local_time_unambiguous/);
+  assert.match(sql, /BEFORE INSERT OR UPDATE OF business_id, start_at, end_at/);
+  assert.match(sql, /APPOINTMENT_LOCAL_END_NOT_UNIQUE/);
 });
