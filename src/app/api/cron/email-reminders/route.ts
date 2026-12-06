@@ -25,6 +25,11 @@ export async function GET(request: NextRequest) {
 
   const admin = createAdminSupabaseClient();
   const now = new Date().toISOString();
+  const staleSendingBefore = new Date(Date.now() - 10 * 60_000).toISOString();
+  // Recover jobs interrupted by a serverless timeout; the provider idempotency key prevents duplicates.
+  await admin.from("appointment_email_reminders").update({
+    status: "queued", next_attempt_at: now, updated_at: now,
+  }).eq("status", "sending").lt("updated_at", staleSendingBefore);
   const { data: due, error } = await admin
     .from("appointment_email_reminders")
     .select("*")
