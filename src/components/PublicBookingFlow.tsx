@@ -1,10 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Calendar, CheckCircle2, Clock, MapPin, Sparkles, UserCheck, Users } from "lucide-react";
+import { Calendar, CheckCircle2, MapPin, Sparkles, UserCheck, Users } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
-import { formatMinorCurrency } from "@/lib/currency";
 import type { AvailabilitySlot } from "@/lib/booking/availability";
 import type { Business, PublicStaffProfile, Service } from "@/types/database";
 
@@ -35,7 +34,6 @@ export function PublicBookingFlow({
     appointment_id: string;
     assigned_staff_id: string | null;
     start_at: string;
-    price_minor: number;
   } | null>(null);
 
   const selectedService = useMemo(
@@ -74,11 +72,18 @@ export function PublicBookingFlow({
         params.set("staffId", selectedStaffId);
       }
 
-      const res = await fetch(`/api/public/availability?${params.toString()}`);
-      const json = await res.json().catch(() => ({ slots: [] }));
-      if (!cancelled) {
-        setSlots(json.slots || []);
-        setLoadingSlots(false);
+      try {
+        const res = await fetch(`/api/public/availability?${params.toString()}`);
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error("Availability request failed");
+        if (!cancelled) setSlots(Array.isArray(json.slots) ? json.slots : []);
+      } catch {
+        if (!cancelled) {
+          setSlots([]);
+          setError(t.common.errorGeneric);
+        }
+      } finally {
+        if (!cancelled) setLoadingSlots(false);
       }
     };
 
@@ -86,7 +91,7 @@ export function PublicBookingFlow({
     return () => {
       cancelled = true;
     };
-  }, [business.slug, selectedServiceId, selectedStaffId, selectedDate]);
+  }, [business.slug, selectedServiceId, selectedStaffId, selectedDate, t.common.errorGeneric]);
 
   const handleConfirm = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -95,6 +100,7 @@ export function PublicBookingFlow({
     setSubmitting(true);
     setError(null);
 
+    try {
     const res = await fetch("/api/public/book", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -110,7 +116,6 @@ export function PublicBookingFlow({
     });
 
     const json = await res.json().catch(() => ({}));
-    setSubmitting(false);
 
     if (!res.ok) {
       const code = json.error as keyof typeof t.booking.errors;
@@ -119,6 +124,11 @@ export function PublicBookingFlow({
     }
 
     setConfirmation(json.booking);
+    } catch {
+      setError(t.common.errorGeneric);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   if (confirmation) {
@@ -151,12 +161,6 @@ export function PublicBookingFlow({
                   timeStyle: "short",
                   timeZone: business.timezone,
                 })}
-              </span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-[var(--text-secondary)]">{t.appointments.price}</span>
-              <span className="font-semibold text-[var(--accent-primary)]">
-                {formatMinorCurrency(confirmation.price_minor, business.currency)}
               </span>
             </div>
           </div>
@@ -221,16 +225,7 @@ export function PublicBookingFlow({
                       : "border-[var(--border-subtle)] bg-[var(--bg-page)] hover:bg-[var(--bg-muted)]"
                   }`}
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="text-sm font-semibold">{svc.name}</span>
-                    <span className="text-sm font-semibold text-[var(--accent-primary)]">
-                      {formatMinorCurrency(svc.price_minor, business.currency)}
-                    </span>
-                  </div>
-                  <p className="mt-1 flex items-center gap-1 text-xs text-[var(--text-secondary)]">
-                    <Clock className="h-3.5 w-3.5" />
-                    {svc.duration_minutes} {t.common.minutes}
-                  </p>
+                  <span className="text-sm font-semibold">{svc.name}</span>
                 </button>
               );
             })}
