@@ -152,8 +152,7 @@ export default function AppointmentsPage() {
       setTimeout(() => setFeedback(null), 2500);
       await loadData();
     } catch {
-      setFeedback(t.common.errorGeneric);
-      setTimeout(() => setFeedback(null), 3000);
+      setError(t.common.errorGeneric);
     }
   };
 
@@ -264,6 +263,9 @@ export default function AppointmentsPage() {
         </div>
       </div>
 
+      {error && !showCreate && (
+        <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>
+      )}
       {feedback && (
         <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
           {feedback}
