@@ -26,7 +26,7 @@ REVOKE ALL PRIVILEGES ON TABLE public.profiles FROM anon;
 REVOKE ALL PRIVILEGES ON TABLE public.customer_conversations FROM anon;
 REVOKE ALL PRIVILEGES ON TABLE public.customer_messages FROM anon;
 REVOKE ALL PRIVILEGES ON TABLE public.customer_portal_tokens FROM anon;
-REVOKE ALL PRIVILEGES ON TABLE public.notifications FROM anon;
+REVOKE ALL PRIVILEGES ON TABLE public.business_notifications FROM anon;
 REVOKE ALL PRIVILEGES ON TABLE public.staff FROM anon;
 REVOKE ALL PRIVILEGES ON TABLE public.subscription_plans FROM anon;
 GRANT SELECT ON TABLE public.subscription_plans TO anon;
