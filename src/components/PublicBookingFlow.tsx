@@ -335,7 +335,14 @@ export function PublicBookingFlow({
                     key={member.id}
                     type="button"
                     disabled={submitting}
-                    onClick={() => setSelectedStaffId(member.id)}
+                    onClick={() => {
+                      if (selectedStaffId === member.id) return;
+                      setSelectedStaffId(member.id);
+                      setSelectedSlot(null);
+                      setSlots([]);
+                      setError(null);
+                      setLoadingSlots(Boolean(selectedServiceId && selectedDate && selectedTime));
+                    }}
                     className={`flex items-center gap-3 rounded-xl border p-3.5 text-left transition-colors ${
                       active
                         ? "border-[var(--accent-primary)] bg-[var(--accent-soft)]"
