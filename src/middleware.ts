@@ -37,7 +37,7 @@ export async function middleware(request: NextRequest) {
 
   const pathname = request.nextUrl.pathname;
   const isProtected =
-    pathname.startsWith("/dashboard") || pathname.startsWith("/onboarding") || pathname.startsWith("/staff-portal");
+    pathname.startsWith("/dashboard") || pathname.startsWith("/onboarding");
 
   if (isProtected && !user) {
     const loginUrl = new URL("/login", request.url);
@@ -49,5 +49,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/dashboard/:path*", "/onboarding/:path*", "/staff-portal/:path*"],
+  matcher: ["/dashboard/:path*", "/onboarding/:path*"],
 };
