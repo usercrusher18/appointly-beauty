@@ -26,7 +26,9 @@ export default function LoginPage() {
       setError(authError.message);
       return;
     }
-    router.push("/dashboard");
+    const destinationRes = await fetch("/api/auth/destination", { cache: "no-store" });
+    const destinationJson = await destinationRes.json().catch(() => ({}));
+    router.push(destinationJson.destination || "/dashboard");
     router.refresh();
   };
 
