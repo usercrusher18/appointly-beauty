@@ -48,7 +48,10 @@ export function PublicBookingFlow({
     "--accent-soft": `color-mix(in srgb, ${business.brand_primary_color || "#7c3aed"} 12%, white)`,
   } as React.CSSProperties;
   const [selectedServiceId, setSelectedServiceId] = useState<string>(services[0]?.id || "");
-  const [selectedStaffId, setSelectedStaffId] = useState<string | null>(null); // null = "Any available specialist"
+  const [selectedStaffId, setSelectedStaffId] = useState<string | null>(() => {
+    const firstServiceId = services[0]?.id;
+    return staffServices.find((assignment) => assignment.service_id === firstServiceId)?.staff_id ?? null;
+  });
   const [selectedDate, setSelectedDate] = useState<string>(() => getLocalDateString(new Date(), business.timezone));
   const [selectedTime, setSelectedTime] = useState("");
   const [slots, setSlots] = useState<AvailabilitySlot[]>([]);
@@ -265,7 +268,7 @@ export function PublicBookingFlow({
         )}
 
         {/* Step 1: Select Service */}
-        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-6">
+        <section className="booking-card rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-6">
           <h2 className="text-base font-semibold">{t.booking.step1}</h2>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             {services.map((svc) => {
@@ -278,13 +281,14 @@ export function PublicBookingFlow({
                   onClick={() => {
                     if (selectedServiceId === svc.id) return;
                     setSelectedServiceId(svc.id);
-                    setSelectedStaffId(null);
+                    const firstEligibleStaffId = staffServices.find((assignment) => assignment.service_id === svc.id)?.staff_id ?? null;
+                    setSelectedStaffId(firstEligibleStaffId);
                     setSelectedSlot(null);
                     setSlots([]);
                     setError(null);
                     setLoadingSlots(Boolean(selectedDate && selectedTime));
                   }}
-                  className={`rounded-xl border p-4 text-left transition-colors ${
+                  className={`booking-choice rounded-xl border p-4 text-left transition-colors ${
                     active
                       ? "border-[var(--accent-primary)] bg-[var(--accent-soft)]"
                       : "border-[var(--border-subtle)] bg-[var(--bg-page)] hover:bg-[var(--bg-muted)]"
@@ -299,35 +303,9 @@ export function PublicBookingFlow({
 
         {/* Step 2: Select Staff (only if eligible staff exist for the service) */}
         {eligibleStaff.length > 0 && (
-          <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-6">
+          <section className="booking-card rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-6">
             <h2 className="text-base font-semibold">{t.booking.step2}</h2>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={() => {
-                  if (selectedStaffId === null) return;
-                  setSelectedStaffId(null);
-                  setSelectedSlot(null);
-                  setSlots([]);
-                  setError(null);
-                  setLoadingSlots(Boolean(selectedServiceId && selectedDate && selectedTime));
-                }}
-                className={`flex items-center gap-3 rounded-xl border p-3.5 text-left transition-colors ${
-                  selectedStaffId === null
-                    ? "border-[var(--accent-primary)] bg-[var(--accent-soft)]"
-                    : "border-[var(--border-subtle)] bg-[var(--bg-page)] hover:bg-[var(--bg-muted)]"
-                }`}
-              >
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--bg-surface)] text-[var(--accent-primary)]">
-                  <Users className="h-5 w-5" />
-                </div>
-                <div>
-                  <p className="text-sm font-semibold">{t.booking.anySpecialist}</p>
-                  <p className="text-xs text-[var(--text-secondary)]">{t.booking.anySpecialistDesc}</p>
-                </div>
-              </button>
-
               {eligibleStaff.map((member) => {
                 const active = selectedStaffId === member.id;
                 return (
@@ -343,7 +321,7 @@ export function PublicBookingFlow({
                       setError(null);
                       setLoadingSlots(Boolean(selectedServiceId && selectedDate && selectedTime));
                     }}
-                    className={`flex items-center gap-3 rounded-xl border p-3.5 text-left transition-colors ${
+                    className={`booking-choice flex items-center gap-3 rounded-xl border p-3.5 text-left transition-colors ${
                       active
                         ? "border-[var(--accent-primary)] bg-[var(--accent-soft)]"
                         : "border-[var(--border-subtle)] bg-[var(--bg-page)] hover:bg-[var(--bg-muted)]"
@@ -377,7 +355,7 @@ export function PublicBookingFlow({
         )}
 
         {/* Step 3 & 4: Date & Available Time Slots */}
-        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-6">
+        <section className="booking-card rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-base font-semibold">{t.booking.step3}</h2>
             <div className="flex items-center gap-2">
