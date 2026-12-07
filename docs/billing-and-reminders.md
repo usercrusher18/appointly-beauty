@@ -28,6 +28,8 @@ Live Payriff checkout/webhook activation is intentionally not enabled yet. The m
 
 ## Database migrations
 
-The connected Production Supabase project has migrations `0012–0027` applied and verified. The remote migration history still contains duplicate legacy `owner_notifications` entries and uses timestamp versions that do not match the repository's four-digit filenames. Do not run `supabase db push` until that history has been reconciled and standardized.
+Migrations through `0029_enforce_booking_limit_in_appointment_month.sql` are applied and recorded in the connected Production Supabase project. The remote history includes migration 0028 and version `20261207045153` for the appointment-month quota migration.
 
-Migration `0028_remove_temporary_public_booking_anon_access.sql` is present in the repository but intentionally **not applied**. It removes the temporary anonymous column grants and policies used by the currently deployed older booking page. Apply it only after the new server-side booking page is deployed to Production and its booking/availability smoke tests pass.
+Migration `0028_remove_temporary_public_booking_anon_access.sql` removed the temporary anonymous column grants and policies after the server-side booking page was deployed and the public page/availability checks passed. Migration `0029_enforce_booking_limit_in_appointment_month.sql` enforces the monthly booking quota using the appointment's salon-local month.
+
+The remote migration history still contains duplicate legacy `owner_notifications` entries and timestamp versions that do not match the repository's four-digit filenames. The remote migration records are authoritative for what has been applied. **Do not run `supabase db push` until that history has been reconciled in a controlled, reviewed change.**

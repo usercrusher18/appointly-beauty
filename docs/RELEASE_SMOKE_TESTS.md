@@ -1,43 +1,46 @@
 # Release smoke-test checklist
 
-Run this checklist against the final Vercel Preview before merging or applying migration 0028. Use a dedicated test salon and disposable customer/staff accounts. Do not create test bookings in a real salon.
+Run this checklist against the final Vercel Preview before merging or applying a new production migration. Use a dedicated disposable test salon and customer/staff accounts for write-path tests. **Do not create test bookings in a real salon.**
 
-## Production verification record — 7 December 2026
+## Latest Production verification — 7 December 2026
 
-Verified against `https://appointly-beauty.vercel.app` after commit `00b21c5be8daa0dd463a009b5c04ca52cb1b91f1` and migration 0028:
+Verified against `https://appointly-beauty.vercel.app` after PR #4, commit `6ace04017e441fc04612488ba36e2fde434166ba`, and migration `0029_enforce_booking_limit_in_appointment_month`:
 
-- [x] Active test salon public booking page returns HTTP 200.
-- [x] Home and signup pages return HTTP 200.
-- [x] Service price/duration fields are absent from the public booking HTML/RSC payload.
-- [x] Removed “any specialist” option is absent from the rendered page.
-- [x] Exact-minute availability request for 14:22 returns the requested minute.
-- [x] API rejects a staff ID not assigned to the selected service (HTTP 409).
-- [x] Migration 0028 applied; anonymous SELECT grants, temporary public policies, helper function and anon `extensions` schema usage are absent.
-- [x] Availability still works after migration 0028.
-- [ ] Create and retry a real test booking using a dedicated disposable salon/account; no real booking was created against the current production salon.
-- [ ] Complete owner/staff authentication, uploads, tenant-isolation and full browser interaction checks with disposable accounts.
-- [ ] Complete the remaining optional integration and legal/support release gates in `docs/PRODUCTION_READINESS.md`.
+- [x] Vercel production deployment `dpl_81DrK5bRbP5gv5noSWtxq6qbCDLy` is `READY` on `main`.
+- [x] Homepage, login and public booking page loaded successfully.
+- [x] Public booking HTML/RSC did not contain `price_minor`, `duration_minutes` or the removed “any specialist” option.
+- [x] Azerbaijani/English language switching worked on the public booking page.
+- [x] A read-only availability check for 8 December 2026 at 10:00 returned the requested time as available.
+- [x] No booking POST was sent; no appointment was created or changed.
+- [x] An unauthenticated `/dashboard` visit redirected to `/login`. Owner login succeeded; the dashboard loaded, and GET requests to appointments, staff, services and business-settings APIs returned HTTP 200. No records were edited.
+- [x] Supabase is `ACTIVE_HEALTHY`; the migration history includes `0028_remove_temporary_public_booking_anon_access` and version `20261207045153` (`enforce_booking_limit_in_appointment_month`).
+- [x] Aggregated Vercel runtime logs for the most recent 30 minutes showed 11 `info` events and no `error`/`fatal` groups.
+- [x] `npm test` passed 83/83; typecheck, lint and build passed. Build warning: Next.js `middleware` convention is deprecated in favor of `proxy`.
+- [ ] Complete a successful booking, same-key retry, changed-payload rejection, concurrent-overlap check and confirmation flow using a disposable test salon/account.
+- [ ] Complete owner/staff write workflows, uploads and cross-business tenant-isolation tests with dedicated test accounts and at least two test businesses.
+- [ ] Complete remaining optional-integration and legal/support release gates in `docs/PRODUCTION_READINESS.md`.
 
 ## 1. Public booking page
 
-- [ ] Open `/book/{slug}` for an active salon.
-- [ ] Confirm the salon name, logo/cover, booking notice and cancellation policy render correctly.
-- [ ] Confirm the public page does not display or serialize service prices or service durations in browser-visible page data.
-- [ ] Confirm inactive salons return not-found and paused booking shows the paused message without offering a booking form.
+- [x] Open `/book/{slug}` for the active salon and confirm the salon name, services and eligible specialist render.
+- [x] Confirm the public page does not serialize service price/duration fields and does not show the removed “any specialist” option.
+- [x] Switch between Azerbaijani and English.
+- [ ] Confirm booking notice and cancellation policy render when configured.
+- [ ] Confirm inactive salons return not-found and paused booking shows a clear paused message without offering a booking form.
 - [ ] Confirm a salon with no active services or no eligible staff gives a clear empty state rather than a broken form.
 
 ## 2. Exact-minute availability and timezone
 
-- [ ] Select a service, date and a time such as 14:22. Confirm the API returns only that exact minute when the full service duration fits the staff schedule.
+- [x] Select a service, future date and time (8 December 2026, 10:00). The live API returned the requested minute as available.
 - [ ] Confirm a time during a break, outside working hours, inside the lead-time window, or overlapping an existing pending/confirmed booking is unavailable.
 - [ ] Change the selected specialist after a time has loaded. Confirm the old slot is cleared immediately and only availability for the new specialist can be selected.
-- [ ] Change the service, date and time in succession. Confirm stale slots never remain selectable while a new request is loading.
+- [ ] Change service, date and time in succession. Confirm stale slots never remain selectable while a new request is loading.
 - [ ] Test a salon timezone near local midnight and on a daylight-saving transition date where applicable. The selected local date/time must not drift because of UTC conversion.
 - [ ] Confirm a date before today or beyond the salon's max-advance window returns no slots.
 
 ## 3. Booking commit and retry behavior
 
-- [ ] Submit one valid booking and confirm exactly one appointment is created.
+- [ ] Submit one valid booking in a disposable test salon and confirm exactly one appointment is created.
 - [ ] Repeat the same request with the same idempotency key. Confirm the same appointment is returned and no second appointment is created.
 - [ ] Reuse the same idempotency key with a changed payload. Confirm the request is rejected as an idempotency-key reuse.
 - [ ] Simulate a lost client response after the database commit, then retry with the same key. Confirm no duplicate appointment is created.
@@ -46,10 +49,11 @@ Verified against `https://appointly-beauty.vercel.app` after commit `00b21c5be8d
 
 ## 4. Owner and staff workflows
 
-- [ ] Update salon name/details, logo, cover, brand color, booking notice and cancellation policy; reload and confirm saved values persist.
+- [x] Owner can sign in and view the dashboard; appointments, staff, services and business-settings GET APIs returned HTTP 200. This was read-only and did not verify write workflows.
+- [ ] Update salon name/details, logo, cover, brand color, booking notice and cancellation policy in a disposable test salon; reload and confirm saved values persist.
 - [ ] Change salon working hours, breaks, timezone, slot interval, lead time and max advance days; verify public availability reflects each saved setting.
-- [ ] Create, edit, deactivate and reactivate a service. Confirm its assigned specialists and public visibility update correctly.
-- [ ] Invite a staff member, assign services and working hours, and verify the staff member sees only their own assigned appointments/conversations.
+- [ ] Create, edit, deactivate and reactivate a service. Confirm assigned specialists and public visibility update correctly.
+- [ ] Invite a staff member, assign services and working hours, and verify that the staff member sees only their own assigned appointments/conversations.
 - [ ] Verify one salon owner cannot read or change another salon's services, staff, appointments, customers, messages or settings.
 - [ ] Upload valid logo/cover/staff images; reject oversized, wrong-format, malformed and cross-business asset URLs.
 
@@ -57,18 +61,19 @@ Verified against `https://appointly-beauty.vercel.app` after commit `00b21c5be8d
 
 - [ ] Verify dashboard and staff message inboxes are private, tenant-scoped and do not cache private responses.
 - [ ] Confirm a customer cannot access the portal or chat until a verified customer identity flow is deployed. Do not bypass this release gate.
-- [ ] Confirm email reminders remain disabled unless Resend credentials, CRON_SECRET and an explicitly configured scheduler are present and tested.
+- [ ] Confirm email reminders remain disabled unless delivery credentials and an explicitly configured scheduler are present and a test delivery succeeds.
 - [ ] Confirm payment plans cannot be marked paid or upgraded from client-controlled input. Keep live Payriff activation disabled until merchant callbacks are verified.
 
 ## 6. Post-deployment security cleanup
 
-- [ ] Deploy the final branch to Production and verify the new server-side booking page is live.
-- [ ] Repeat sections 1–3 against Production using only a dedicated test salon and safe test data.
-- [ ] Only after those checks pass, apply `0028_remove_temporary_public_booking_anon_access.sql`.
-- [ ] Verify anonymous and authenticated roles no longer have direct SELECT on `public_staff_profiles`, the temporary anonymous policies are gone, and anon no longer has USAGE on `extensions`.
-- [ ] Re-test public booking and availability after migration 0028. The server-side service-role flow must continue to work.
-- [ ] Re-run Supabase security/performance advisors and inspect Vercel runtime logs.
+- [x] Deploy commit `6ace04017e441fc04612488ba36e2fde434166ba` to Production and verify the current deployment is `READY`.
+- [x] Migration 0028 was applied after the server-side booking page was live and the earlier public-page/availability smoke checks passed.
+- [x] Verify after migration 0028 that anonymous direct SELECT grants and temporary public policies are absent and `anon` has no USAGE on `extensions`.
+- [x] Re-test public page and availability after migration 0028; the server-side booking/availability flow still works.
+- [x] Migration 0029 is recorded in Production as version `20261207045153` and enforces monthly booking limits in the appointment's salon-local month.
+- [x] Re-run Supabase security/performance/health advisors and inspect aggregated Vercel runtime logs. Current findings are recorded in `docs/PRODUCTION_READINESS.md`.
+- [ ] Complete all remaining write-path and isolation checks above using disposable test data before declaring the SaaS fully launch-ready.
 
 ## Stop conditions
 
-Stop the release and do not apply migration 0028 if any public booking, availability, tenant-isolation, duplicate-retry or post-deployment check fails. Do not use real customer data for test bookings. Record the failed step and fix it on the branch before retrying.
+Do not run `supabase db push` blindly or apply a new production migration without a controlled, reviewed plan. Stop a release if public booking, availability, tenant isolation, duplicate-retry or post-deployment checks fail. Do not use real customer data for test bookings. Record the failed step and fix it on a branch before retrying.
