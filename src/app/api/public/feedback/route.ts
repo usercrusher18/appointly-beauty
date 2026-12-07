@@ -10,7 +10,7 @@ const feedbackSchema = z.object({
   message: z.string().trim().min(8).max(2000),
   page_path: z.string().trim().min(1).max(500)
     .refine((value) => value.startsWith("/") && !value.startsWith("//"), "Invalid page path"),
-  website: z.string().max(0).optional(),
+  website: z.string().max(200).optional(),
 });
 
 export async function POST(request: NextRequest) {
