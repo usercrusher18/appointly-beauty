@@ -2,6 +2,22 @@
 
 Run this checklist against the final Vercel Preview before merging or applying migration 0028. Use a dedicated test salon and disposable customer/staff accounts. Do not create test bookings in a real salon.
 
+## Production verification record — 7 December 2026
+
+Verified against `https://appointly-beauty.vercel.app` after commit `00b21c5be8daa0dd463a009b5c04ca52cb1b91f1` and migration 0028:
+
+- [x] Active test salon public booking page returns HTTP 200.
+- [x] Home and signup pages return HTTP 200.
+- [x] Service price/duration fields are absent from the public booking HTML/RSC payload.
+- [x] Removed “any specialist” option is absent from the rendered page.
+- [x] Exact-minute availability request for 14:22 returns the requested minute.
+- [x] API rejects a staff ID not assigned to the selected service (HTTP 409).
+- [x] Migration 0028 applied; anonymous SELECT grants, temporary public policies, helper function and anon `extensions` schema usage are absent.
+- [x] Availability still works after migration 0028.
+- [ ] Create and retry a real test booking using a dedicated disposable salon/account; no real booking was created against the current production salon.
+- [ ] Complete owner/staff authentication, uploads, tenant-isolation and full browser interaction checks with disposable accounts.
+- [ ] Complete the remaining optional integration and legal/support release gates in `docs/PRODUCTION_READINESS.md`.
+
 ## 1. Public booking page
 
 - [ ] Open `/book/{slug}` for an active salon.
