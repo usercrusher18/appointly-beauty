@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
-import { Calendar, CheckCircle2, MapPin, Sparkles, UserCheck, Users } from "lucide-react";
+import { Calendar, CheckCircle2, MapPin, Sparkles, UserCheck } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { getLocalDateString } from "@/lib/booking/availability";
