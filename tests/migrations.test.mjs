@@ -283,6 +283,9 @@ test("0029 enforces monthly appointment quotas in the appointment's salon-local 
   assert.match(sql, /OLD\.status <> 'cancelled'[\s\S]*?OLD\.start_at >= v_month_start[\s\S]*?OLD\.start_at < v_next_month_start/);
   assert.match(sql, /REVOKE ALL ON FUNCTION public\.check_business_booking_limit\(UUID, TIMESTAMPTZ\)/);
   assert.doesNotMatch(sql, /IF NEW\.start_at < v_month_start OR NEW\.start_at >= v_next_month_start THEN/);
+  assert.match(sql, /pg_get_functiondef\([\s\S]*?public\.create_public_booking/);
+  assert.match(sql, /BOOKING_LIMIT_PRECHECK_PATCH_FAILED/);
+  assert.match(sql, /Appointment-month quota is enforced by trg_enforce_business_booking_limit using NEW\.start_at/);
 });
 
 

@@ -123,3 +123,31 @@ CREATE TRIGGER trg_enforce_business_booking_limit
 
 REVOKE ALL ON FUNCTION public.enforce_business_booking_limit()
   FROM PUBLIC, anon, authenticated;
+
+-- The booking RPC's legacy precheck has no appointment timestamp and can
+-- reject a future-month booking merely because the current month is full.
+-- Keep the RPC implementation intact while moving quota enforcement to the
+-- trigger, which has NEW.start_at and checks the correct salon-local month.
+DO $migration$
+DECLARE
+  v_definition TEXT;
+  v_patched_definition TEXT;
+BEGIN
+  v_definition := pg_get_functiondef(
+    'public.create_public_booking(text,uuid,uuid,timestamp with time zone,text,text,text)'::regprocedure
+  );
+
+  v_patched_definition := regexp_replace(
+    v_definition,
+    'IF NOT public\.check_business_booking_limit\(v_business\.id\) THEN\s+RAISE EXCEPTION ''BOOKING_LIMIT_REACHED'';\s+END IF;',
+    '-- Appointment-month quota is enforced by trg_enforce_business_booking_limit using NEW.start_at.',
+    'i'
+  );
+
+  IF v_patched_definition = v_definition THEN
+    RAISE EXCEPTION 'BOOKING_LIMIT_PRECHECK_PATCH_FAILED';
+  END IF;
+
+  EXECUTE v_patched_definition;
+END;
+$migration$;
