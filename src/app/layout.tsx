@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { LANGUAGE_COOKIE_NAME, resolveLanguage } from "@/lib/i18n";
 import { LanguageProvider } from "@/components/LanguageProvider";
+import { PublicFeedbackWidget } from "@/components/PublicFeedbackWidget";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -22,6 +23,7 @@ export default async function RootLayout({
     <html lang={initialLang} suppressHydrationWarning>
       <body className="min-h-screen antialiased">
         <LanguageProvider initialLang={initialLang}>{children}</LanguageProvider>
+        <PublicFeedbackWidget />
       </body>
     </html>
   );
