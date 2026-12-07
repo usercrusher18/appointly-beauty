@@ -381,6 +381,6 @@ test("0030 stores public beta feedback privately and permits inserts only from t
   assert.match(sql, /ENABLE ROW LEVEL SECURITY/i);
   assert.match(sql, /REVOKE ALL ON TABLE public\.beta_feedback FROM PUBLIC, anon, authenticated/i);
   assert.match(sql, /GRANT INSERT ON TABLE public\.beta_feedback TO service_role/i);
-  assert.match(sql, /category IN \('bug', 'suggestion', 'other'\)/);
-  assert.match(sql, /char_length\(btrim\(message\)\) BETWEEN 8 AND 2000/);
+  assert.match(sql, /category IN \\('bug', 'suggestion', 'other'\\)/i);
+  assert.match(sql, /char_length\\(btrim\\(message\\)\\) BETWEEN 8 AND 2000/i);
 });
