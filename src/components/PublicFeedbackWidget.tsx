@@ -1,6 +1,7 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { useState } from "react";
+import type { FormEvent } from "react";
 import { Bug, Lightbulb, LoaderCircle, MessageCircle, Send, X } from "lucide-react";
 
 type Category = "bug" | "suggestion" | "other";
@@ -50,7 +51,7 @@ export function PublicFeedbackWidget() {
           aria-label="Rəy bildirmək"
           aria-modal="false"
           role="dialog"
-          className="mb-3 w-[min( calc(100vw - 2rem), 23rem)] rounded-2xl border p-4 shadow-2xl"
+          className="relative mb-3 w-[23rem] max-w-[calc(100vw-2rem)] rounded-2xl border p-4 shadow-2xl"
           style={{ background: "var(--bg-surface)", borderColor: "var(--border-subtle)", color: "var(--text-primary)" }}
         >
           <div className="mb-3 flex items-center justify-between gap-3">
