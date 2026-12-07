@@ -348,10 +348,24 @@ test("private inbox endpoints do not silently return partial message history or 
 test("salon branding URLs must point to the salon's own uploaded assets", () => {
   const validation = fs.readFileSync("src/lib/validation.ts", "utf8");
   const settings = fs.readFileSync("src/app/api/dashboard/business-settings/route.ts", "utf8");
+  const staff = fs.readFileSync("src/app/api/dashboard/staff/route.ts", "utf8");
   assert.ok(validation.includes("salon-assets"));
   assert.ok(validation.includes("configured.origin === asset.origin") || validation.includes("asset.origin === configured.origin"));
-  assert.ok(settings.includes("logo_url: salonAssetUrlSchema"));
-  assert.ok(settings.includes("cover_image_url: salonAssetUrlSchema"));
+  assert.ok(validation.includes("salonAssetUrlSchemaForBusiness"));
+  assert.ok(validation.includes('pathname.split("/")[6]'));
+  assert.ok(settings.includes("settingsSchema(ctx.business.id).safeParse(body)"));
+  assert.ok(staff.includes("staffSchemaForBusiness(business.id).safeParse(body)"));
+  assert.ok(staff.includes("staffSchemaForBusiness(business.id).partial().safeParse(body)"));
+});
+
+test("Book another resets the previous exact-time selection and stale availability", () => {
+  const flow = fs.readFileSync("src/components/PublicBookingFlow.tsx", "utf8");
+  const button = flow.slice(flow.indexOf("{t.booking.bookAnother}"));
+  const handler = flow.slice(flow.lastIndexOf("onClick={() => {", flow.indexOf("{t.booking.bookAnother}")), flow.indexOf("{t.booking.bookAnother}"));
+  assert.ok(handler.includes('setSelectedTime("")'));
+  assert.ok(handler.includes("setSelectedSlot(null)"));
+  assert.ok(handler.includes("setSlots([])"));
+  assert.ok(button.length > 0);
 });
 
 test("email reminders cannot be enabled before delivery infrastructure is configured", () => {

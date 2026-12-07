@@ -2,7 +2,7 @@ import { readJsonBody } from "@/lib/http";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getAuthenticatedBusiness } from "@/lib/auth-business";
-import { staffSchema } from "@/lib/validation";
+import { salonAssetUrlSchemaForBusiness, staffSchema } from "@/lib/validation";
 
 const uuidSchema = z.string().uuid();
 
@@ -14,6 +14,10 @@ const DEFAULT_WEEK = Array.from({ length: 7 }, (_, weekday) => ({
   break_start: "13:00",
   break_end: "14:00",
 }));
+
+const staffSchemaForBusiness = (businessId: string) => staffSchema.extend({
+  avatar_url: salonAssetUrlSchemaForBusiness(businessId).nullable().optional().or(z.literal("")),
+});
 
 export async function GET() {
   const ctx = await getAuthenticatedBusiness();
@@ -71,7 +75,7 @@ export async function POST(request: NextRequest) {
     );
   }
   const body = bodyResult.data as Record<string, unknown>;
-  const parsed = staffSchema.safeParse(body);
+  const parsed = staffSchemaForBusiness(business.id).safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: "VALIDATION", details: parsed.error.flatten() }, { status: 400 });
   }
@@ -151,7 +155,7 @@ export async function PATCH(request: NextRequest) {
   }
   const staffId = idParsed.data;
 
-  const parsed = staffSchema.partial().safeParse(body);
+  const parsed = staffSchemaForBusiness(business.id).partial().safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: "VALIDATION", details: parsed.error.flatten() }, { status: 400 });
   }
