@@ -160,7 +160,7 @@ test("0010 restricts direct public booking RPC execution to the trusted server r
 test("0011 creates owner-only in-app notifications for public bookings and customer messages", () => {
   const sql = fs.readFileSync(path.join(migrationsDir, "0011_owner_notifications.sql"), "utf8");
   assert.match(sql, /CREATE TABLE IF NOT EXISTS public\.business_notifications/);
-  assert.match(sql, /ENABLE ROW LEVEL SECURITY/);
+  assert.match(sql, /ENABLE ROW LEVEL SECURITY/i);
   assert.match(sql, /business_notifications_owner_select/);
   assert.match(sql, /recipient_user_id = \(SELECT auth\.uid\(\)\)/);
   assert.match(sql, /notify_owner_of_public_booking/);
@@ -378,7 +378,7 @@ test("0028 removes the temporary anon booking compatibility bridge after the new
 test("0030 stores public beta feedback privately and permits inserts only from the server role", () => {
   const sql = fs.readFileSync(path.join(migrationsDir, "0030_public_beta_feedback.sql"), "utf8");
   assert.match(sql, /CREATE TABLE IF NOT EXISTS public\.beta_feedback/);
-  assert.match(sql, /ENABLE ROW LEVEL SECURITY/);
+  assert.match(sql, /ENABLE ROW LEVEL SECURITY/i);
   assert.match(sql, /REVOKE ALL ON TABLE public\.beta_feedback FROM PUBLIC, anon, authenticated/);
   assert.match(sql, /GRANT INSERT ON TABLE public\.beta_feedback TO service_role/);
   assert.match(sql, /category IN \('bug', 'suggestion', 'other'\)/);
