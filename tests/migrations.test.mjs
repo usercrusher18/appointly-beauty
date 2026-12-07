@@ -36,6 +36,7 @@ test("all SQL migrations exist and preserve additive structure", () => {
     "0026_scope_owner_rls_policies_to_authenticated.sql",
     "0027_move_public_booking_predicate_out_of_exposed_schema.sql",
     "0028_remove_temporary_public_booking_anon_access.sql",
+    "0029_enforce_booking_limit_in_appointment_month.sql",
   ]);
 });
 
@@ -272,6 +273,19 @@ test("0019 counts every non-cancelled appointment and checks staff activation an
   assert.ok(sql.includes("IF NEW.status = 'cancelled'"));
   assert.ok(sql.includes("UPDATE OF is_active, business_id"));
   assert.ok(sql.includes("OLD.business_id = NEW.business_id"));
+});
+
+test("0029 enforces monthly appointment quotas in the appointment's salon-local month", () => {
+  const sql = fs.readFileSync(path.join(migrationsDir, "0029_enforce_booking_limit_in_appointment_month.sql"), "utf8");
+  assert.match(sql, /p_appointment_start_at AT TIME ZONE v_tz/);
+  assert.match(sql, /date_trunc\('month', v_local_start\)/);
+  assert.match(sql, /check_business_booking_limit\(NEW\.business_id, NEW\.start_at\)/);
+  assert.match(sql, /OLD\.status <> 'cancelled'[\s\S]*?OLD\.start_at >= v_month_start[\s\S]*?OLD\.start_at < v_next_month_start/);
+  assert.match(sql, /REVOKE ALL ON FUNCTION public\.check_business_booking_limit\(UUID, TIMESTAMPTZ\)/);
+  assert.doesNotMatch(sql, /IF NEW\.start_at < v_month_start OR NEW\.start_at >= v_next_month_start THEN/);
+  assert.match(sql, /pg_get_functiondef\([\s\S]*?public\.create_public_booking/);
+  assert.match(sql, /BOOKING_LIMIT_PRECHECK_PATCH_FAILED/);
+  assert.match(sql, /Appointment-month quota is enforced by trg_enforce_business_booking_limit using NEW\.start_at/);
 });
 
 

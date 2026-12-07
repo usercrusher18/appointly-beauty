@@ -2,16 +2,16 @@ import { readJsonBody } from "@/lib/http";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getAuthenticatedBusiness } from "@/lib/auth-business";
-import { salonAssetUrlSchema } from "@/lib/validation";
+import { salonAssetUrlSchemaForBusiness } from "@/lib/validation";
 
-const settingsSchema = z.object({
+const settingsSchema = (businessId: string) => z.object({
   name: z.string().trim().min(2).max(120).optional(),
   description: z.string().trim().max(1000).nullable().optional(),
   phone: z.string().trim().max(40).nullable().optional(),
   email: z.string().trim().email().nullable().optional(),
   address: z.string().trim().max(240).nullable().optional(),
-  logo_url: salonAssetUrlSchema.nullable().optional(),
-  cover_image_url: salonAssetUrlSchema.nullable().optional(),
+  logo_url: salonAssetUrlSchemaForBusiness(businessId).nullable().optional(),
+  cover_image_url: salonAssetUrlSchemaForBusiness(businessId).nullable().optional(),
   brand_primary_color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
   booking_notice: z.string().trim().max(500).nullable().optional(),
   cancellation_policy: z.string().trim().max(1000).nullable().optional(),
@@ -54,7 +54,7 @@ export async function PATCH(request: NextRequest) {
     );
   }
   const body = bodyResult.data;
-  const parsed = settingsSchema.safeParse(body);
+  const parsed = settingsSchema(ctx.business.id).safeParse(body);
   if (!parsed.success || Object.keys(parsed.data || {}).length === 0) {
     return NextResponse.json({ error: "VALIDATION", details: parsed.success ? undefined : parsed.error.flatten() }, { status: 400 });
   }

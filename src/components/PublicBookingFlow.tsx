@@ -215,7 +215,11 @@ export function PublicBookingFlow({
             onClick={() => {
               setConfirmation(null);
               idempotencyRef.current = null;
+              setSelectedTime("");
               setSelectedSlot(null);
+              setSlots([]);
+              setLoadingSlots(false);
+              setError(null);
             }}
             className="mt-3 w-full rounded-xl bg-[var(--accent-primary)] py-2.5 text-sm font-medium text-white hover:bg-[var(--accent-primary-hover)]"
           >

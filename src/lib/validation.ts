@@ -16,6 +16,14 @@ export const salonAssetUrlSchema = z.string().trim().url().max(2048).refine((val
   }
 }, { message: "Image must be uploaded to the salon-assets bucket" });
 
+export const salonAssetUrlSchemaForBusiness = (businessId: string) => salonAssetUrlSchema.refine((value) => {
+  try {
+    return new URL(value).pathname.split("/")[6]?.toLowerCase() === businessId.toLowerCase();
+  } catch {
+    return false;
+  }
+}, { message: "Image must belong to this salon" });
+
 export const workingHourSchema = z
   .object({
     weekday: z.number().int().min(0).max(6),
