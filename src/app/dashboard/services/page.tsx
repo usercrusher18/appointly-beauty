@@ -24,23 +24,46 @@ export default function ServicesPage() {
   const [selectedStaffIds, setSelectedStaffIds] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
+  const fetchData = useCallback(async () => {
     const [svcRes, staffRes] = await Promise.all([
       fetch("/api/dashboard/services"),
       fetch("/api/dashboard/staff"),
     ]);
-    const svcJson = await svcRes.json();
-    const staffJson = await staffRes.json();
-    setServices(svcJson.services || []);
-    setStaffList(staffJson.staff || []);
-    setLoading(false);
+    const [svcJson, staffJson] = await Promise.all([svcRes.json(), staffRes.json()]);
+    if (!svcRes.ok || !staffRes.ok) throw new Error("DATA_LOAD_FAILED");
+    return { svcJson, staffJson };
   }, []);
 
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const { svcJson, staffJson } = await fetchData();
+      setServices(svcJson.services || []);
+      setStaffList(staffJson.staff || []);
+    } catch {
+      setError(t.common.errorGeneric);
+    } finally {
+      setLoading(false);
+    }
+  }, [fetchData, t.common.errorGeneric]);
+
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    let active = true;
+    void fetchData().then(({ svcJson, staffJson }) => {
+      if (!active) return;
+      setServices(svcJson.services || []);
+      setStaffList(staffJson.staff || []);
+      setError(null);
+    }).catch(() => {
+      if (active) setError(t.common.errorGeneric);
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
+  }, [fetchData, t.common.errorGeneric]);
 
   const openCreate = () => {
     setEditingId(null);
@@ -64,38 +87,53 @@ export default function ServicesPage() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving) return;
     setSaving(true);
-    const payload = {
-      ...(editingId ? { id: editingId } : {}),
-      name,
-      description: description || null,
-      duration_minutes: Number(duration),
-      price_minor: parseToMinorCurrency(priceAzn),
-      staff_ids: selectedStaffIds,
-    };
+    setError(null);
+    try {
+      const payload = {
+        ...(editingId ? { id: editingId } : {}),
+        name,
+        description: description || null,
+        duration_minutes: Number(duration),
+        price_minor: parseToMinorCurrency(priceAzn),
+        staff_ids: selectedStaffIds,
+      };
 
-    const res = await fetch("/api/dashboard/services", {
-      method: editingId ? "PATCH" : "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
+      const res = await fetch("/api/dashboard/services", {
+        method: editingId ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) throw new Error("SERVICE_SAVE_FAILED");
 
-    setSaving(false);
-    if (res.ok) {
       setShowModal(false);
       setFeedback(t.services.saveSuccess);
       setTimeout(() => setFeedback(null), 3000);
       await loadData();
+    } catch {
+      setError(t.common.errorGeneric);
+    } finally {
+      setSaving(false);
     }
   };
 
   const toggleActive = async (svc: EnrichedService) => {
-    await fetch("/api/dashboard/services", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: svc.id, is_active: !svc.is_active }),
-    });
-    await loadData();
+    setError(null);
+    try {
+      const response = await fetch("/api/dashboard/services", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: svc.id, is_active: !svc.is_active }),
+      });
+      if (!response.ok) {
+        setError(t.common.errorGeneric);
+        return;
+      }
+      await loadData();
+    } catch {
+      setError(t.common.errorGeneric);
+    }
   };
 
   return (
@@ -115,6 +153,7 @@ export default function ServicesPage() {
         </button>
       </div>
 
+      {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
       {feedback && (
         <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
           {feedback}

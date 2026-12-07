@@ -1,7 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Plus, XCircle } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CheckCircle2, Download, Plus, UserX, XCircle } from "lucide-react";
+import { getLocalDateString, localDateTimeToUtcMs } from "@/lib/booking/availability";
+import { csvCell } from "@/lib/csv";
 import { useLanguage } from "@/components/LanguageProvider";
 import { formatMinorCurrency } from "@/lib/currency";
 import type { Service, Staff } from "@/types/database";
@@ -22,7 +24,9 @@ interface AppointmentRow {
 export default function AppointmentsPage() {
   const { t, lang } = useLanguage();
   const [viewMode, setViewMode] = useState<"day" | "week" | "list">("day");
-  const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [selectedDate, setSelectedDate] = useState(() => getLocalDateString(new Date(), "Asia/Baku"));
+  const [businessTimezone, setBusinessTimezone] = useState("Asia/Baku");
+  const timezoneInitialized = useRef(false);
   const [staffFilter, setStaffFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [appointments, setAppointments] = useState<AppointmentRow[]>([]);
@@ -36,101 +40,161 @@ export default function AppointmentsPage() {
   const [staffId, setStaffId] = useState("");
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
-  const [dateTimeLocal, setDateTimeLocal] = useState(() => `${new Date().toISOString().slice(0, 10)}T10:00`);
+  const [dateTimeLocal, setDateTimeLocal] = useState(() => `${getLocalDateString(new Date(), "Asia/Baku")}T10:00`);
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
+  const fetchData = useCallback(async () => {
     const params = new URLSearchParams();
     if (staffFilter !== "all") params.set("staffId", staffFilter);
     if (statusFilter !== "all") params.set("status", statusFilter);
-
-    const [apptRes, staffRes, svcRes] = await Promise.all([
+    const [apptRes, staffRes, svcRes, settingsRes] = await Promise.all([
       fetch(`/api/dashboard/appointments?${params.toString()}`),
       fetch("/api/dashboard/staff"),
       fetch("/api/dashboard/services"),
+      fetch("/api/dashboard/business-settings"),
     ]);
-    const apptJson = await apptRes.json();
-    const staffJson = await staffRes.json();
-    const svcJson = await svcRes.json();
-
-    setAppointments(apptJson.appointments || []);
-    setStaffList(staffJson.staff || []);
-    setServices(svcJson.services || []);
-    setLoading(false);
+    const [apptJson, staffJson, svcJson, settingsJson] = await Promise.all([
+      apptRes.json(), staffRes.json(), svcRes.json(), settingsRes.json(),
+    ]);
+    if (!apptRes.ok || !staffRes.ok || !svcRes.ok || !settingsRes.ok) {
+      throw new Error("APPOINTMENTS_DATA_LOAD_FAILED");
+    }
+    return { apptJson, staffJson, svcJson, settingsJson };
   }, [staffFilter, statusFilter]);
 
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    try {
+      const { apptJson, staffJson, svcJson, settingsJson } = await fetchData();
+      const timezone = typeof settingsJson.business?.timezone === "string" ? settingsJson.business.timezone : "Asia/Baku";
+      setBusinessTimezone(timezone);
+      if (!timezoneInitialized.current) {
+        const today = getLocalDateString(new Date(), timezone);
+        setSelectedDate(today);
+        setDateTimeLocal(`${today}T10:00`);
+        timezoneInitialized.current = true;
+      }
+      setAppointments(apptJson.appointments || []);
+      setStaffList(staffJson.staff || []);
+      setServices(svcJson.services || []);
+      setError(null);
+    } catch {
+      setError(t.common.errorGeneric);
+    } finally {
+      setLoading(false);
+    }
+  }, [fetchData, t.common.errorGeneric]);
+
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    let active = true;
+    const syncData = async () => {
+      try {
+        const { apptJson, staffJson, svcJson, settingsJson } = await fetchData();
+        if (!active) return;
+        const timezone = typeof settingsJson.business?.timezone === "string" ? settingsJson.business.timezone : "Asia/Baku";
+        setBusinessTimezone(timezone);
+        if (!timezoneInitialized.current) {
+          const today = getLocalDateString(new Date(), timezone);
+          setSelectedDate(today);
+          setDateTimeLocal(`${today}T10:00`);
+          timezoneInitialized.current = true;
+        }
+        setAppointments(apptJson.appointments || []);
+        setStaffList(staffJson.staff || []);
+        setServices(svcJson.services || []);
+        setLoading(false);
+      } catch {
+        if (active) setError(t.common.errorGeneric);
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    void syncData();
+    return () => { active = false; };
+  }, [fetchData, t.common.errorGeneric]);
 
   const weekDates = useMemo(() => {
-    const base = new Date(`${selectedDate}T00:00:00`);
-    const day = base.getDay();
+    const base = new Date(`${selectedDate}T00:00:00.000Z`);
+    const day = base.getUTCDay();
     const diffToMon = (day + 6) % 7;
     const monday = new Date(base);
-    monday.setDate(base.getDate() - diffToMon);
+    monday.setUTCDate(base.getUTCDate() - diffToMon);
     return Array.from({ length: 7 }, (_, i) => {
       const d = new Date(monday);
-      d.setDate(monday.getDate() + i);
+      d.setUTCDate(monday.getUTCDate() + i);
       return d.toISOString().slice(0, 10);
     });
   }, [selectedDate]);
 
   const visibleAppointments = useMemo(() => {
     if (viewMode === "day") {
-      return appointments.filter((a) => a.start_at.slice(0, 10) === selectedDate);
+      return appointments.filter((a) => getLocalDateString(new Date(a.start_at), businessTimezone) === selectedDate);
     }
     if (viewMode === "week") {
       const set = new Set(weekDates);
-      return appointments.filter((a) => set.has(a.start_at.slice(0, 10)));
+      return appointments.filter((a) => set.has(getLocalDateString(new Date(a.start_at), businessTimezone)));
     }
     return appointments;
-  }, [appointments, selectedDate, viewMode, weekDates]);
+  }, [appointments, businessTimezone, selectedDate, viewMode, weekDates]);
 
-  const updateStatus = async (id: string, status: "completed" | "cancelled") => {
-    await fetch("/api/dashboard/appointments", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, status }),
-    });
-    setFeedback(t.appointments.updateSuccess);
-    setTimeout(() => setFeedback(null), 2500);
-    await loadData();
+  const updateStatus = async (id: string, status: "completed" | "cancelled" | "no_show") => {
+    try {
+      const response = await fetch("/api/dashboard/appointments", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, status }),
+      });
+      if (!response.ok) throw new Error("APPOINTMENT_UPDATE_FAILED");
+      setFeedback(t.appointments.updateSuccess);
+      setTimeout(() => setFeedback(null), 2500);
+      await loadData();
+    } catch {
+      setError(t.common.errorGeneric);
+    }
   };
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving) return;
     setSaving(true);
     setError(null);
-    const res = await fetch("/api/dashboard/appointments", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        service_id: serviceId,
-        staff_id: staffId || null,
-        customer_name: customerName,
-        customer_phone: customerPhone,
-        start_at: new Date(dateTimeLocal).toISOString(),
-        notes: notes || null,
-      }),
-    });
-    setSaving(false);
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      setError(json.error === "CONFLICT" ? t.appointments.conflictError : t.common.errorGeneric);
-      return;
+    try {
+      const res = await fetch("/api/dashboard/appointments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          service_id: serviceId,
+          staff_id: staffId || null,
+          customer_name: customerName,
+          customer_phone: customerPhone,
+          start_at: (() => {
+            const [date, time] = dateTimeLocal.split("T");
+            const [hours, minutes] = time.split(":").map(Number);
+            return new Date(localDateTimeToUtcMs(date, hours * 60 + minutes, businessTimezone)).toISOString();
+          })(),
+          notes: notes || null,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(json.error === "CONFLICT" ? t.appointments.conflictError : json.error === "BOOKING_LIMIT_REACHED" ? t.appointments.bookingLimitReached : t.common.errorGeneric);
+        return;
+      }
+      setShowCreate(false);
+      setCustomerName("");
+      setCustomerPhone("");
+      setNotes("");
+      setFeedback(t.appointments.createSuccess);
+      setTimeout(() => setFeedback(null), 3000);
+      await loadData();
+    } catch {
+      setError(t.common.errorGeneric);
+    } finally {
+      setSaving(false);
     }
-    setShowCreate(false);
-    setCustomerName("");
-    setCustomerPhone("");
-    setNotes("");
-    setFeedback(t.appointments.createSuccess);
-    setTimeout(() => setFeedback(null), 3000);
-    await loadData();
   };
 
   const statusLabel = (status: AppointmentRow["status"]) => {
@@ -151,6 +215,38 @@ export default function AppointmentsPage() {
           <h1 className="text-2xl font-semibold tracking-tight">{t.appointments.title}</h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">{t.appointments.subtitle}</p>
         </div>
+        <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => {
+            const headers = [lang === "az" ? "Tarix və saat" : "Date & time", lang === "az" ? "Müştəri" : "Customer", lang === "az" ? "Telefon" : "Phone", lang === "az" ? "Xidmət" : "Service", lang === "az" ? "Usta" : "Staff", lang === "az" ? "Qiymət" : "Price", "Status", lang === "az" ? "Qeyd" : "Notes"];
+            const rows = visibleAppointments.map((a) => [
+              new Date(a.start_at).toLocaleString(lang === "az" ? "az-AZ" : "en-US", { timeZone: businessTimezone }),
+              a.customer?.full_name || "",
+              a.customer?.phone || "",
+              a.service?.name || "",
+              a.staff?.display_name || "",
+              formatMinorCurrency(a.price_minor, "AZN"),
+              statusLabel(a.status),
+              a.notes || "",
+            ]);
+            const csv = [headers, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n");
+            const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" });
+            const url = URL.createObjectURL(blob);
+            const anchor = document.createElement("a");
+            anchor.href = url;
+            anchor.download = `appointly-appointments-${selectedDate}.csv`;
+            document.body.appendChild(anchor);
+            anchor.click();
+            anchor.remove();
+            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+          }}
+          disabled={visibleAppointments.length === 0}
+          className="inline-flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] px-3 py-2.5 text-sm font-medium disabled:opacity-50"
+        >
+          <Download className="h-4 w-4" />
+          {lang === "az" ? "CSV ixrac et" : "Export CSV"}
+        </button>
         <button
           type="button"
           onClick={() => {
@@ -164,8 +260,12 @@ export default function AppointmentsPage() {
           <Plus className="h-4 w-4" />
           {t.appointments.newAppointment}
         </button>
+        </div>
       </div>
 
+      {error && !showCreate && (
+        <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>
+      )}
       {feedback && (
         <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
           {feedback}
@@ -222,6 +322,7 @@ export default function AppointmentsPage() {
           <option value="confirmed">{t.appointments.statusConfirmed}</option>
           <option value="completed">{t.appointments.statusCompleted}</option>
           <option value="cancelled">{t.appointments.statusCancelled}</option>
+          <option value="no_show">{t.appointments.statusNoShow}</option>
         </select>
       </div>
 
@@ -230,7 +331,7 @@ export default function AppointmentsPage() {
       ) : viewMode === "week" ? (
         <div className="grid gap-3 md:grid-cols-7">
           {weekDates.map((d) => {
-            const dayItems = visibleAppointments.filter((a) => a.start_at.slice(0, 10) === d);
+            const dayItems = visibleAppointments.filter((a) => getLocalDateString(new Date(a.start_at), businessTimezone) === d);
             return (
               <div
                 key={d}
@@ -250,6 +351,7 @@ export default function AppointmentsPage() {
                       >
                         <p className="font-semibold">
                           {new Date(item.start_at).toLocaleTimeString(lang === "az" ? "az-AZ" : "en-US", {
+                            timeZone: businessTimezone,
                             hour: "2-digit",
                             minute: "2-digit",
                           })}
@@ -300,6 +402,7 @@ export default function AppointmentsPage() {
                   <tr key={a.id}>
                     <td className="px-4 py-3 text-xs">
                       {new Date(a.start_at).toLocaleString(lang === "az" ? "az-AZ" : "en-US", {
+                        timeZone: businessTimezone,
                         month: "short",
                         day: "numeric",
                         hour: "2-digit",
@@ -322,6 +425,14 @@ export default function AppointmentsPage() {
                             className="rounded-lg p-1 text-emerald-700 hover:bg-emerald-50"
                           >
                             <CheckCircle2 className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => updateStatus(a.id, "no_show")}
+                            title={lang === "az" ? "Müştəri gəlmədi" : "Mark as no-show"}
+                            className="rounded-lg p-1 text-amber-700 hover:bg-amber-50"
+                          >
+                            <UserX className="h-4 w-4" />
                           </button>
                           <button
                             type="button"

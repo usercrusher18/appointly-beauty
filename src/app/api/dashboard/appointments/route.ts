@@ -1,7 +1,13 @@
+import { readJsonBody } from "@/lib/http";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getAuthenticatedBusiness } from "@/lib/auth-business";
 import { manualAppointmentSchema } from "@/lib/validation";
+
+const minutePrecisionDateTimeSchema = z.string().datetime().refine((value) => {
+  const instant = new Date(value);
+  return instant.getUTCSeconds() === 0 && instant.getUTCMilliseconds() === 0;
+}, { message: "Appointment time must be minute-precision" });
 
 const patchAppointmentSchema = z
   .object({
@@ -9,8 +15,8 @@ const patchAppointmentSchema = z
     status: z.enum(["pending", "confirmed", "completed", "cancelled", "no_show"]).optional(),
     staff_id: z.string().uuid().nullable().optional(),
     notes: z.string().trim().max(500).nullable().optional(),
-    start_at: z.string().datetime().optional(),
-    end_at: z.string().datetime().optional(),
+    start_at: minutePrecisionDateTimeSchema.optional(),
+    end_at: minutePrecisionDateTimeSchema.optional(),
   })
   .refine((d) => (!d.start_at && !d.end_at) || (d.start_at && d.end_at && d.end_at > d.start_at), {
     message: "Both start_at and end_at are required with end_at > start_at",
@@ -53,7 +59,14 @@ export async function POST(request: NextRequest) {
   if (!ctx) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
 
   const { supabase, business } = ctx;
-  const body = await request.json().catch(() => null);
+  const bodyResult = await readJsonBody(request);
+  if (!bodyResult.ok) {
+    return NextResponse.json(
+      { error: bodyResult.status === 413 ? "PAYLOAD_TOO_LARGE" : "VALIDATION" },
+      { status: bodyResult.status, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+  const body = bodyResult.data;
   const parsed = manualAppointmentSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: "VALIDATION", details: parsed.error.flatten() }, { status: 400 });
@@ -147,6 +160,9 @@ export async function POST(request: NextRequest) {
     if (error.code === "23P01") {
       return NextResponse.json({ error: "CONFLICT" }, { status: 409 });
     }
+    if (error.message === "BOOKING_LIMIT_REACHED") {
+      return NextResponse.json({ error: "BOOKING_LIMIT_REACHED" }, { status: 409 });
+    }
     return NextResponse.json({ error: "SERVER_ERROR" }, { status: 500 });
   }
 
@@ -158,7 +174,14 @@ export async function PATCH(request: NextRequest) {
   if (!ctx) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
 
   const { supabase, business } = ctx;
-  const body = await request.json().catch(() => null);
+  const bodyResult = await readJsonBody(request);
+  if (!bodyResult.ok) {
+    return NextResponse.json(
+      { error: bodyResult.status === 413 ? "PAYLOAD_TOO_LARGE" : "VALIDATION" },
+      { status: bodyResult.status, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+  const body = bodyResult.data;
   const parsed = patchAppointmentSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: "VALIDATION", details: parsed.error.flatten() }, { status: 400 });

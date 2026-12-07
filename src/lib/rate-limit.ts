@@ -1,19 +1,41 @@
+import "server-only";
+
 /**
- * Lightweight in-memory sliding-window rate limiter for public booking & availability endpoints.
- * Note: For multi-instance production deployments on Vercel, pair with Upstash Redis or WAF rules.
+ * Shared, atomic rate limiter backed by Supabase. Unlike a process-local Map,
+ * the counter is consistent across serverless instances and regions.
  */
+import { isIP } from "node:net";
+import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 
-const buckets = new Map<string, number[]>();
+export type RateLimitResult = "allowed" | "limited" | "unavailable";
 
-export function checkRateLimit(key: string, maxRequests = 20, windowMs = 60_000): boolean {
-  const now = Date.now();
-  const cutoff = now - windowMs;
-  const timestamps = (buckets.get(key) || []).filter((ts) => ts > cutoff);
-  if (timestamps.length >= maxRequests) {
-    buckets.set(key, timestamps);
-    return false;
+export function getTrustedClientIp(request: Request): string | null {
+  const candidate = request.headers.get("x-real-ip")?.trim() || "";
+  if (candidate && isIP(candidate)) return candidate;
+  return process.env.NODE_ENV === "production" ? null : "local-development";
+}
+
+export async function checkRateLimit(
+  key: string,
+  maxRequests = 20,
+  windowMs = 60_000
+): Promise<RateLimitResult> {
+  try {
+    const admin = createAdminSupabaseClient();
+    const { data, error } = await admin.rpc("consume_api_rate_limit", {
+      p_key: key,
+      p_max_requests: maxRequests,
+      p_window_ms: windowMs,
+    });
+    if (error) {
+      console.error("[RATE LIMIT] Shared counter failed:", error.message);
+      return "unavailable";
+    }
+    if (data === true) return "allowed";
+    if (data === false) return "limited";
+    return "unavailable";
+  } catch (error) {
+    console.error("[RATE LIMIT] Shared counter unavailable:", error);
+    return "unavailable";
   }
-  timestamps.push(now);
-  buckets.set(key, timestamps);
-  return true;
 }

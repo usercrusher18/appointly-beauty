@@ -1,19 +1,35 @@
 import { z } from "zod";
 
+export const salonAssetUrlSchema = z.string().trim().url().max(2048).refine((value) => {
+  try {
+    const configuredUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    if (!configuredUrl) return false;
+    const configured = new URL(configuredUrl);
+    const asset = new URL(value);
+    return asset.protocol === "https:"
+      && asset.origin === configured.origin
+      && /^\/storage\/v1\/object\/public\/salon-assets\/[0-9a-f-]{36}\/(?:logos|covers|staff-avatars)\/[0-9a-f-]{36}\.(?:jpg|png|webp)$/i.test(asset.pathname)
+      && !asset.search
+      && !asset.hash;
+  } catch {
+    return false;
+  }
+}, { message: "Image must be uploaded to the salon-assets bucket" });
+
 export const workingHourSchema = z
   .object({
     weekday: z.number().int().min(0).max(6),
     is_open: z.boolean(),
-    open_time: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/),
-    close_time: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/),
+    open_time: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/),
+    close_time: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/),
     break_start: z
       .string()
-      .regex(/^\d{2}:\d{2}(:\d{2})?$/)
+      .regex(/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/)
       .nullable()
       .optional(),
     break_end: z
       .string()
-      .regex(/^\d{2}:\d{2}(:\d{2})?$/)
+      .regex(/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/)
       .nullable()
       .optional(),
   })
@@ -39,7 +55,7 @@ export const staffSchema = z.object({
   phone: z.string().trim().max(40).nullable().optional(),
   email: z.string().trim().email().nullable().optional().or(z.literal("")),
   bio: z.string().trim().max(500).nullable().optional(),
-  avatar_url: z.string().trim().url().nullable().optional().or(z.literal("")),
+  avatar_url: salonAssetUrlSchema.nullable().optional().or(z.literal("")),
   is_active: z.boolean().default(true),
   display_order: z.number().int().min(0).max(999).default(0),
   working_hours: z
@@ -62,10 +78,14 @@ export const serviceSchema = z.object({
 });
 
 export const publicBookingSchema = z.object({
+  idempotency_key: z.string().uuid(),
   business_slug: z.string().trim().min(2).max(100),
   service_id: z.string().uuid(),
   staff_id: z.string().uuid().nullable(),
-  start_at: z.string().datetime(),
+  start_at: z.string().datetime().refine((value) => {
+    const instant = new Date(value);
+    return instant.getUTCSeconds() === 0 && instant.getUTCMilliseconds() === 0;
+  }, { message: "Booking time must be minute-precision" }),
   customer_name: z.string().trim().min(2).max(120),
   customer_phone: z.string().trim().min(6).max(32),
   notes: z.string().trim().max(500).nullable().optional(),
@@ -77,6 +97,9 @@ export const manualAppointmentSchema = z.object({
   customer_name: z.string().trim().min(2).max(120),
   customer_phone: z.string().trim().min(6).max(32),
   customer_email: z.string().trim().email().nullable().optional().or(z.literal("")),
-  start_at: z.string().datetime(),
+  start_at: z.string().datetime().refine((value) => {
+    const instant = new Date(value);
+    return instant.getUTCSeconds() === 0 && instant.getUTCMilliseconds() === 0;
+  }, { message: "Appointment time must be minute-precision" }),
   notes: z.string().trim().max(500).nullable().optional(),
 });
