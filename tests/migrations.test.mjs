@@ -377,10 +377,10 @@ test("0028 removes the temporary anon booking compatibility bridge after the new
 
 test("0030 stores public beta feedback privately and permits inserts only from the server role", () => {
   const sql = fs.readFileSync(path.join(migrationsDir, "0030_public_beta_feedback.sql"), "utf8");
-  assert.match(sql, /CREATE TABLE IF NOT EXISTS public\.beta_feedback/);
+  assert.match(sql, /CREATE TABLE IF NOT EXISTS public\.beta_feedback/i);
   assert.match(sql, /ENABLE ROW LEVEL SECURITY/i);
-  assert.match(sql, /REVOKE ALL ON TABLE public\.beta_feedback FROM PUBLIC, anon, authenticated/);
-  assert.match(sql, /GRANT INSERT ON TABLE public\.beta_feedback TO service_role/);
+  assert.match(sql, /REVOKE ALL ON TABLE public\.beta_feedback FROM PUBLIC, anon, authenticated/i);
+  assert.match(sql, /GRANT INSERT ON TABLE public\.beta_feedback TO service_role/i);
   assert.match(sql, /category IN \('bug', 'suggestion', 'other'\)/);
   assert.match(sql, /char_length\(btrim\(message\)\) BETWEEN 8 AND 2000/);
 });
