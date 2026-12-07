@@ -37,6 +37,7 @@ test("all SQL migrations exist and preserve additive structure", () => {
     "0027_move_public_booking_predicate_out_of_exposed_schema.sql",
     "0028_remove_temporary_public_booking_anon_access.sql",
     "0029_enforce_booking_limit_in_appointment_month.sql",
+    "0030_public_beta_feedback.sql",
   ]);
 });
 
@@ -371,4 +372,15 @@ test("0028 removes the temporary anon booking compatibility bridge after the new
   assert.match(sql, /REVOKE ALL PRIVILEGES ON public\.public_staff_profiles FROM PUBLIC, anon, authenticated/);
   assert.match(sql, /DROP FUNCTION IF EXISTS extensions\.is_active_public_business\(UUID\)/);
   assert.match(sql, /REVOKE USAGE ON SCHEMA extensions FROM anon/);
+});
+
+
+test("0030 stores public beta feedback privately and permits inserts only from the server role", () => {
+  const sql = fs.readFileSync(path.join(migrationsDir, "0030_public_beta_feedback.sql"), "utf8");
+  assert.match(sql, /CREATE TABLE IF NOT EXISTS public\.beta_feedback/);
+  assert.match(sql, /ENABLE ROW LEVEL SECURITY/);
+  assert.match(sql, /REVOKE ALL ON TABLE public\.beta_feedback FROM PUBLIC, anon, authenticated/);
+  assert.match(sql, /GRANT INSERT ON TABLE public\.beta_feedback TO service_role/);
+  assert.match(sql, /category IN \('bug', 'suggestion', 'other'\)/);
+  assert.match(sql, /char_length\(btrim\(message\)\) BETWEEN 8 AND 2000/);
 });
