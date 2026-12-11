@@ -56,7 +56,7 @@ export function PublicFeedbackWidget() {
           aria-label="Rəy bildirmək"
           aria-modal="false"
           role="dialog"
-          className="relative mb-3 max-h-[calc(100dvh-6rem)] w-[23rem] overflow-y-auto max-w-[calc(100vw-2rem)] rounded-2xl border p-4 shadow-2xl"
+          className="feedback-panel relative mb-3 max-h-[calc(100dvh-6rem)] w-[23rem] overflow-y-auto max-w-[calc(100vw-2rem)] rounded-2xl border p-4 shadow-2xl"
           style={{ background: "var(--bg-surface)", borderColor: "var(--border-subtle)", color: "var(--text-primary)" }}
         >
           <div className="mb-3 flex items-center justify-between gap-3">
