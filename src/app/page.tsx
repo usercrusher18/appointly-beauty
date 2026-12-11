@@ -49,7 +49,7 @@ export default function LandingPage() {
 
       <main>
         {/* Hero */}
-        <section className="mx-auto max-w-5xl px-4 pb-20 pt-16 text-center sm:px-6 sm:pt-24">
+        <section className="landing-hero mx-auto max-w-5xl px-4 pb-20 pt-16 text-center sm:px-6 sm:pt-24">
           <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-1 text-xs font-medium text-[var(--text-secondary)]">
             <Sparkles className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
             {t.landing.heroBadge}
@@ -93,7 +93,7 @@ export default function LandingPage() {
               ].map((item) => (
                 <div
                   key={item.title}
-                  className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-page)] p-6"
+                  className="landing-feature rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-page)] p-6"
                 >
                   <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent-primary)]">
                     <item.icon className="h-5 w-5" />
