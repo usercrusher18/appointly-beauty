@@ -82,3 +82,50 @@ body {
     transform: none;
   }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .landing-hero > * {
+    animation: booking-card-enter 440ms cubic-bezier(.2,.75,.25,1) backwards;
+  }
+
+  .landing-hero > h1 { animation-delay: 40ms; }
+  .landing-hero > p { animation-delay: 80ms; }
+  .landing-hero > :last-child { animation-delay: 120ms; }
+
+  .landing-hero a {
+    transition: translate 160ms ease-out, scale 120ms ease-out,
+      background-color 160ms ease-out;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .landing-hero a:hover { translate: 0 -2px; }
+  }
+  .landing-hero a:active { scale: .97; }
+
+  .feedback-panel {
+    animation: booking-card-enter 180ms ease-out;
+  }
+
+  .booking-success-icon {
+    animation: confirmation-pop 360ms cubic-bezier(.2,.8,.25,1);
+  }
+
+  @supports (animation-timeline: view()) and (animation-range: entry 0% entry 85%) {
+    .landing-feature {
+      animation: feature-rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 85%;
+    }
+  }
+}
+
+@keyframes confirmation-pop {
+  from { opacity: .5; transform: scale(.82); }
+  70% { transform: scale(1.06); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes feature-rise {
+  from { opacity: .7; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
