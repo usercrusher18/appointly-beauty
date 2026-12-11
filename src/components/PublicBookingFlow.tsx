@@ -177,7 +177,7 @@ export function PublicBookingFlow({
     return (
       <div className="min-h-screen bg-[var(--bg-page)] px-4 py-12">
         <div className="mx-auto max-w-lg rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-8 text-center shadow-sm">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+          <div className="booking-success-icon mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
             <CheckCircle2 className="h-6 w-6" />
           </div>
           <h1 className="text-2xl font-semibold">{t.booking.bookingConfirmed}</h1>
@@ -415,7 +415,7 @@ export function PublicBookingFlow({
         {selectedSlot && (
           <form
             onSubmit={handleConfirm}
-            className="space-y-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-6"
+            className="booking-card space-y-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-6"
           >
             <h2 className="text-base font-semibold">{t.booking.step5}</h2>
 
