@@ -13,6 +13,11 @@ export function PublicFeedbackWidget() {
   const [website, setWebsite] = useState("");
   const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error" | "limited">("idle");
 
+  function toggleFeedback() {
+    if (!open && status === "sent") setStatus("idle");
+    setOpen(!open);
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (status === "sending") return;
@@ -51,7 +56,7 @@ export function PublicFeedbackWidget() {
           aria-label="Rəy bildirmək"
           aria-modal="false"
           role="dialog"
-          className="relative mb-3 w-[23rem] max-w-[calc(100vw-2rem)] rounded-2xl border p-4 shadow-2xl"
+          className="relative mb-3 max-h-[calc(100dvh-6rem)] w-[23rem] overflow-y-auto max-w-[calc(100vw-2rem)] rounded-2xl border p-4 shadow-2xl"
           style={{ background: "var(--bg-surface)", borderColor: "var(--border-subtle)", color: "var(--text-primary)" }}
         >
           <div className="mb-3 flex items-center justify-between gap-3">
@@ -134,9 +139,9 @@ export function PublicFeedbackWidget() {
 
       <button
         type="button"
-        onClick={() => { setOpen((value) => !value); if (status !== "sent") setStatus("idle"); }}
+        onClick={toggleFeedback}
         aria-expanded={open}
-        aria-label="Rəy bildir"
+        aria-label={open ? "Bağla" : "Rəy bildir"}
         className="flex items-center gap-2 rounded-full px-4 py-3 text-sm font-semibold text-white shadow-lg transition hover:-translate-y-0.5 active:translate-y-0"
         style={{ background: "var(--accent-primary)" }}
       >
